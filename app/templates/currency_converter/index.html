@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Конвертер валют{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="eyebrow">РАСЧЁТ ПО ТЕКУЩЕМУ КУРСУ</span>
+    <h1>Конвертер валют</h1>
+    <p class="text-secondary mb-0">Переводи суммы между валютами, которые доступны в настройках FinanceTracker.</p>
+  </div>
+</div>
+<div class="row g-4 align-items-start">
+  <div class="col-xl-8">
+    <section class="card p-4 p-lg-5">
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label" for="amount">Сумма</label>
+        <input class="form-control form-control-lg mb-4" id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" value="{{ amount }}" placeholder="Например, 1250,50" required>
+        <div class="row g-3 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label" for="source">Из валюты</label>
+            <select class="form-select form-select-lg" id="source" name="source">
+              {% for code, (name, symbol) in currencies.items() %}
+              <option value="{{ code }}" {{ 'selected' if source == code else '' }}>{{ name }} ({{ code }} · {{ symbol }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2 text-center pb-1">
+            <span class="text-secondary fs-4" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" for="target">В валюту</label>
+            <select class="form-select form-select-lg" id="target" name="target">
+              {% for code, (name, symbol) in currencies.items() %}
+              <option value="{{ code }}" {{ 'selected' if target == code else '' }}>{{ name }} ({{ code }} · {{ symbol }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-calculator"></i> Рассчитать</button>
+          <a class="btn btn-light" href="{{ url_for('currency_converter.index') }}">Сбросить</a>
+        </div>
+      </form>
+      {% if error %}<div class="alert alert-warning mt-4 mb-0" role="alert">{{ error }}</div>{% endif %}
+      {% if result is not none %}
+      <div class="converter-result mt-4 p-4 rounded-4">
+        <div class="small text-secondary mb-2">Результат</div>
+        <div class="display-6 fw-bold">{{ '{:,.2f}'.format(result).replace(',', ' ').replace('.', ',') }} {{ currencies[target][1] }}</div>
+        <div class="text-secondary mt-2">{{ amount }} {{ currencies[source][1] }} = {{ '{:,.2f}'.format(result).replace(',', ' ').replace('.', ',') }} {{ currencies[target][1] }}</div>
+        <hr>
+        <div class="small text-secondary">Курс: 1 {{ source }} = {{ rate_text }} {{ target }}{% if updated %}. Дата обновления курса: {{ updated.strftime('%d.%m.%Y') }}{% endif %}.</div>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+  <div class="col-xl-4">
+    <section class="card p-4">
+      <h2 class="h6 mb-3">Доступные валюты</h2>
+      <div class="d-flex flex-wrap gap-2">
+        {% for code, (name, symbol) in currencies.items() %}
+        <span class="badge rounded-pill text-bg-light border px-3 py-2">{{ code }} · {{ symbol }}</span>
+        {% endfor %}
+      </div>
+      <p class="small text-secondary mt-3 mb-0">Курсы загружаются из открытого сервиса ExchangeRate-API и кэшируются на час. Для расчёта требуется подключение к интернету.</p>
+      <p class="small text-secondary mt-2 mb-0">Источник: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}

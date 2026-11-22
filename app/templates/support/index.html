@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Поддержка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Поддержка</h1>
+    <p class="text-muted mb-0">
+      {% if staff %}Горячая линия — обращения пользователей и ответы помощников{% else %}Ваши обращения и ответы помощников в одном чате{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-light" href="{{ url_for('support.faq') }}"><i class="bi bi-book"></i> База знаний</a>
+    <a class="btn btn-primary" href="{{ url_for('support.new') }}"><i class="bi bi-plus-lg"></i> Новое обращение</a>
+  </div>
+</div>
+
+{% if staff %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Ждут ответа</div>
+      <div class="stat-value-sm">{{ counts.open }}</div>
+      <div class="stat-note">обращений в очереди</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Срочные</div>
+      <div class="stat-value-sm">{{ counts.urgent }}</div>
+      <div class="stat-note">взяты или ждут ответа</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">В работе у меня</div>
+      <div class="stat-value-sm">{{ counts.mine }}</div>
+      <div class="stat-note">взято и ещё не закрыто</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Закрыто</div>
+      <div class="stat-value-sm">{{ counts.closed }}</div>
+      <div class="stat-note">
+        {% if rated_count %}средняя оценка {{ avg_rating_text }} · {{ rated_count }} {% if rated_count % 10 == 1 and rated_count % 100 != 11 %}оценка{% elif rated_count % 10 in [2, 3, 4] and rated_count % 100 not in [12, 13, 14] %}оценки{% else %}оценок{% endif %}{% else %}всего решённых обращений{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="segmented segmented-block support-filters" aria-label="Фильтр обращений">
+  <a class="segmented-item {{ 'active' if view == 'open' else '' }}" href="{{ url_for('support.index', view='open', q=query or None) }}">Ждут ответа <span class="segment-count">{{ counts.open }}</span></a>
+  <a class="segmented-item {{ 'active' if view == 'urgent' else '' }}" href="{{ url_for('support.index', view='urgent', q=query or None) }}">Срочные <span class="segment-count">{{ counts.urgent }}</span></a>
+  <a class="segmented-item {{ 'active' if view == 'mine' else '' }}" href="{{ url_for('support.index', view='mine', q=query or None) }}">В работе <span class="segment-count">{{ counts.mine }}</span></a>
+  <a class="segmented-item {{ 'active' if view == 'all' else '' }}" href="{{ url_for('support.index', view='all', q=query or None) }}">Все <span class="segment-count">{{ counts.all }}</span></a>
+  <a class="segmented-item {{ 'active' if view == 'closed' else '' }}" href="{{ url_for('support.index', view='closed', q=query or None) }}">Закрытые <span class="segment-count">{{ counts.closed }}</span></a>
+</nav>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <div class="support-list-head">
+      <div>
+        <h2 class="h6 mb-1">Очередь обращений</h2>
+        <span class="text-muted small">
+          {% if query %}Найдено: {{ tickets|length }} по запросу «{{ query }}»{% else %}{{ tickets|length }} в этом фильтре{% endif %}
+        </span>
+      </div>
+      <form class="support-search" method="get" action="{{ url_for('support.index') }}" role="search">
+        <input type="hidden" name="view" value="{{ view }}">
+        <input class="form-control form-control-sm" type="search" name="q" value="{{ query }}" maxlength="80" placeholder="Имя, тема или номер" aria-label="Поиск обращений">
+        <button type="submit" class="btn btn-light btn-sm"><i class="bi bi-search"></i><span class="visually-hidden">Найти</span></button>
+        {% if query %}<a class="btn btn-light btn-sm" href="{{ url_for('support.index', view=view) }}" title="Сбросить поиск" aria-label="Сбросить поиск"><i class="bi bi-x-lg"></i></a>{% endif %}
+      </form>
+    </div>
+    {% if tickets %}
+    <ul class="support-queue">
+      {% for ticket in tickets %}
+      <li>
+        <a class="support-ticket" href="{{ url_for('support.ticket', ticket_id=ticket.id) }}">
+          <span class="support-status support-status-{{ ticket.status }}">{{ status_labels[ticket.status] }}</span>
+          {% if ticket.priority == 'urgent' %}<span class="support-priority"><i class="bi bi-exclamation-triangle-fill"></i> Срочно</span>{% endif %}
+          <span class="support-ticket-body">
+            <span class="support-ticket-subject">{{ ticket.subject }}</span>
+            <span class="support-ticket-meta">
+              <span><i class="bi bi-person"></i> {{ ticket.user.username }}</span>
+              <span><i class="bi bi-chat-dots"></i> {{ message_counts.get(ticket.id, 0) }}</span>
+              <span><i class="bi bi-clock"></i> {{ ticket.updated_at.strftime('%d.%m %H:%M') }}</span>
+              {% if ticket.assignee %}<span class="support-ticket-assignee"><i class="bi bi-headset"></i> {{ ticket.assignee.username }}</span>{% endif %}
+              {% if ticket.status == 'closed' and ticket.rating %}<span class="support-ticket-rating"><i class="bi bi-star-fill"></i> {{ ticket.rating }}/5</span>{% endif %}
+            </span>
+          </span>
+          <i class="bi bi-chevron-right support-ticket-go" aria-hidden="true"></i>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state">
+      <i class="bi bi-life-preserver"></i>
+      <p>
+        {% if query %}Ничего не найдено по запросу «{{ query }}» — попробуйте имя, тему или номер обращения
+        {% elif view == 'open' %}Очередь пуста — все обращения получили ответ
+        {% elif view == 'urgent' %}Срочных обращений нет — очередь спокойная
+        {% elif view == 'mine' %}У вас нет обращений в работе
+        {% elif view == 'closed' %}Закрытых обращений пока нет
+        {% else %}Обращений пока нет{% endif %}
+      </p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mt-1">
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-soft h-100">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h2 class="h6 mb-1">Права помощника</h2>
+          <p class="text-muted small mb-0">Выдаёт администратор: «Админка» → «Пользователи» → профиль → «Выдать права помощника». Администраторы видят очередь всегда.</p>
+        </div>
+        {% if current_user.is_admin %}
+        <a class="btn btn-light btn-sm" href="{{ url_for('admin.users') }}"><i class="bi bi-people"></i> Пользователи</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card shadow-soft h-100">
+      <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h2 class="h6 mb-1">База знаний</h2>
+          <p class="text-muted small mb-0">Типовые вопросы и ответы</p>
+        </div>
+        <a class="btn btn-soft btn-sm" href="{{ url_for('support.faq') }}"><i class="bi bi-book"></i> Открыть</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <div class="support-list-head">
+          <div>
+            <h2 class="h6 mb-1">Мои обращения</h2>
+            <p class="text-muted small mb-0">Переписка с горячей линией — только для вас</p>
+          </div>
+          <span class="account-count">{{ tickets|length }}</span>
+        </div>
+        {% if tickets %}
+        <div class="support-mine">
+          {% for ticket in tickets %}
+          <a class="support-mine-card" href="{{ url_for('support.ticket', ticket_id=ticket.id) }}">
+            <span class="support-mine-top">
+              <span class="support-status support-status-{{ ticket.status }}">{{ status_labels[ticket.status] }}</span>
+              {% if ticket.priority == 'urgent' and ticket.status != 'closed' %}<span class="support-priority"><i class="bi bi-exclamation-triangle-fill"></i> Срочно</span>{% endif %}
+              {% if ticket.status == 'answered' and not ticket.seen_by_user %}<span class="support-unread">Новый ответ</span>{% endif %}
+              <time>{{ ticket.updated_at.strftime('%d.%m.%Y %H:%M') }}</time>
+            </span>
+            <span class="support-mine-subject">{{ ticket.subject }}</span>
+            <span class="support-mine-note">
+              {{ message_counts.get(ticket.id, 0) }} сообщ.
+              {% if ticket.assignee %} · помощник {{ ticket.assignee.username }}{% else %} · помощник ещё не назначен{% endif %}
+              {% if ticket.status == 'closed' and ticket.rating %} · оценка {{ ticket.rating }}/5{% endif %}
+            </span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <i class="bi bi-chat-heart"></i>
+          <p>Обращений пока нет — напишите, если что-то не получается</p>
+          <a class="btn btn-primary" href="{{ url_for('support.new') }}">Открыть обращение</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Как работает горячая линия</h2>
+        <ul class="account-help">
+          <li><i class="bi bi-pencil-square"></i> Опишите вопрос и выберите тему — обращение попадёт к помощнику.</li>
+          <li><i class="bi bi-chat-dots"></i> Ответ появится в чате обращения; его видят только вы и помощники.</li>
+          <li><i class="bi bi-check2-circle"></i> Когда вопрос решён, закройте обращение и оцените помощь.</li>
+        </ul>
+        <div class="d-grid gap-2">
+          <a class="btn btn-soft" href="{{ url_for('support.faq') }}"><i class="bi bi-book"></i> База знаний</a>
+          <a class="btn btn-light" href="{{ url_for('support.new') }}"><i class="bi bi-plus-lg"></i> Новое обращение</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field, field_errors with context %}
+{% block title %}Настройки{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Настройки</h1>
+    <p class="text-muted mb-0">Оформление, валюта, профиль и безопасность</p>
+  </div>
+</div>
+<div class="row g-3">
+  <div class="col-12">
+    <div class="card shadow-soft"><div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h2 class="h6 mb-1">Банковская карта</h2>
+        <p class="text-muted mb-0">Тип карты, стиль, цвета, узор и надписи на главной странице</p>
+      </div>
+      <a class="btn btn-primary" href="{{ url_for('settings.card') }}"><i class="bi bi-palette2"></i> Настроить карту</a>
+    </div></div>
+  </div>
+  <div class="col-12">
+    <div class="card shadow-soft"><div class="card-body p-4">
+      <h2 class="h6 mb-3">Оформление</h2>
+      <form method="post" action="{{ url_for('settings.change_theme') }}" novalidate id="theme-form">
+        {{ theme_form.hidden_tag() }}
+        <div class="row g-3 mb-2">
+          {% for value, label in theme_form.theme.choices %}
+          <div class="col-12 col-md-6 col-xl-4">
+            <input type="radio" class="btn-check" name="theme" id="theme-{{ value }}" value="{{ value }}" autocomplete="off" {{ 'checked' if theme_form.theme.data == value else '' }}>
+            <label class="theme-option" for="theme-{{ value }}">
+              <span class="fw-semibold">{{ label }}</span>
+              <span class="theme-dots d-flex">{% for key in ['bg', 'surface', 'primary', 'text'] %}<span class="theme-dot" data-swatch="{{ theme_payload.themes[value].colors[key] }}"></span>{% endfor %}</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        {{ field_errors(theme_form.theme) }}
+        <p class="text-muted small mt-3 mb-2">Свои цвета — измените любой из них: страница перекрасится сразу, а сохранится после нажатия кнопки. Для каждой темы цвета запоминаются отдельно.</p>
+        <div class="row g-3">
+          {% for name, label in theme_fields %}
+          {% set field = theme_form['color_' ~ name] %}
+          <div class="col-12 col-md-6 col-xl-3">
+            <label class="form-label" for="{{ field.id }}">{{ label }}</label>
+            <div class="color-row">
+              {{ field(type='color', class_='form-control form-control-color', **{'data-color-key': name}) }}
+              <code data-color-value="{{ name }}">{{ field.data }}</code>
+            </div>
+            {{ field_errors(field) }}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="form-actions">
+          {{ theme_form.reset(class_='btn btn-ghost btn-ghost-danger') }}
+          {{ theme_form.submit(class_='btn btn-primary') }}
+        </div>
+      </form>
+      <script type="application/json" id="theme-data">{{ theme_payload|tojson }}</script>
+    </div></div>
+  </div>
+  <div class="col-12">
+    <div class="card shadow-soft"><div class="card-body p-4">
+      <h2 class="h6 mb-3">Валюта</h2>
+      <form method="post" action="{{ url_for('settings.change_currency') }}" class="row g-2 align-items-start" novalidate>
+        {{ currency_form.hidden_tag() }}
+        <div class="col-12 col-md-6 col-xl-4">
+          {{ currency_form.currency(class_='form-select is-invalid' if currency_form.currency.errors else 'form-select', **{'aria-label': 'Валюта'}) }}
+          {% for error in currency_form.currency.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-auto"><button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить валюту</button></div>
+        <div class="col-12 form-text">При смене валюты все денежные суммы автоматически пересчитываются по актуальному курсу: счета, остатки долгов, суммы кредитов и ипотеки, операции, бюджеты, цели, переводы и финансовая статистика. Курсы: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">exchangerate-api.com</a>.</div>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-12 col-xl-6">
+    <div class="card shadow-soft h-100"><div class="card-body p-4">
+      <h2 class="h6 mb-3">Профиль</h2>
+      <form method="post" action="{{ url_for('settings.update_profile') }}" novalidate>
+        {{ profile_form.hidden_tag() }}
+        {{ render_field(profile_form.username, autocomplete='username') }}
+        {{ render_field(profile_form.email, autocomplete='email') }}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить изменения</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-12 col-xl-6">
+    <div class="card shadow-soft h-100"><div class="card-body p-4">
+      <h2 class="h6 mb-3">Смена пароля</h2>
+      <form method="post" action="{{ url_for('settings.change_password') }}" novalidate>
+        {{ password_form.hidden_tag() }}
+        {{ render_field(password_form.current_password, autocomplete='current-password') }}
+        {{ render_field(password_form.new_password, autocomplete='new-password', help='Не менее 8 символов, буквы и цифры') }}
+        {{ render_field(password_form.confirm, autocomplete='new-password') }}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-shield-lock"></i> Изменить пароль</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

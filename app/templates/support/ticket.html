@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}{{ ticket.subject }} · Поддержка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('support.index') }}" aria-label="К обращениям" title="Назад"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">{{ ticket.subject }}</h1>
+      <p class="text-muted mb-0">Обращение #{{ ticket.id }} · {{ ticket.user.username }} · {{ ticket.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    {% if ticket.priority == 'urgent' %}<span class="support-priority support-priority-lg"><i class="bi bi-exclamation-triangle-fill"></i> Срочно</span>{% endif %}
+    <span class="support-status support-status-{{ ticket.status }}" id="support-status" data-status="{{ ticket.status }}">{{ status.label }}</span>
+    {% if ticket.status == 'closed' %}
+    <form method="post" action="{{ url_for('support.reopen', ticket_id=ticket.id) }}">
+      {{ csrf_field() }}
+      <button type="submit" class="btn btn-light"><i class="bi bi-arrow-counterclockwise"></i> Открыть заново</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('support.close', ticket_id=ticket.id) }}">
+      {{ csrf_field() }}
+      <button type="submit" class="btn btn-light"><i class="bi bi-check2-circle"></i> Закрыть</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="card shadow-soft" id="support-chat"
+         data-ticket-id="{{ ticket.id }}"
+         data-after="{{ messages[-1].id if messages else 0 }}"
+         data-status="{{ ticket.status }}"
+         data-poll-url="{{ url_for('support.messages_json', ticket_id=ticket.id) }}">
+      <div class="card-body">
+        <div class="support-thread" id="support-thread" aria-live="polite" aria-label="Переписка">
+          {% for message in messages %}
+          <div class="support-msg {{ 'is-mine' if message.author_id == current_user.id }} {{ 'is-staff' if message.is_staff }} {{ 'is-internal' if message.is_internal }}"
+               id="msg-{{ message.id }}" data-message-id="{{ message.id }}">
+            <div class="support-msg-head">
+              <span class="support-msg-author">{{ message.author_name }}
+                {% if message.is_internal %}<span class="support-msg-role support-msg-role-note"><i class="bi bi-lock-fill"></i> заметка</span>
+                {% elif message.is_staff %}<span class="support-msg-role">помощник</span>{% endif %}
+              </span>
+              <time>{{ message.created_at.strftime('%d.%m %H:%M') }}</time>
+            </div>
+            <div class="support-msg-body">{{ message.body }}</div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if ticket.status == 'closed' %}
+        <div class="support-closed-note"><i class="bi bi-lock"></i> Обращение закрыто. Чтобы продолжить переписку, откройте его заново.</div>
+          {% if staff %}
+          <form method="post" action="{{ url_for('support.reply', ticket_id=ticket.id) }}" class="support-reply support-reply-note" novalidate>
+            {{ reply_form.hidden_tag() }}
+            <input type="hidden" name="internal" value="1">
+            <div class="support-note-label"><i class="bi bi-lock-fill"></i> Внутренняя заметка — автор её не увидит</div>
+            {{ reply_form.message(class_='form-control support-input', rows=2, maxlength=2000, placeholder='Заметка для помощников: что проверили, что осталось…', **{'aria-label': 'Внутренняя заметка'}) }}
+            <div class="support-reply-actions">
+              <span class="form-text">Можно оставить даже в закрытом обращении</span>
+              <button type="submit" class="btn btn-light"><i class="bi bi-journal-plus"></i> Добавить заметку</button>
+            </div>
+          </form>
+          {% endif %}
+        {% else %}
+        <form method="post" action="{{ url_for('support.reply', ticket_id=ticket.id) }}" class="support-reply" novalidate>
+          {{ reply_form.hidden_tag() }}
+          {% if staff %}
+          <div class="support-canned" aria-label="Быстрые ответы">
+            <span class="support-canned-label">Быстрые ответы:</span>
+            <button type="button" class="support-canned-chip" data-canned="Здравствуйте! Спасибо за обращение, уже разбираюсь — вернусь с ответом в этом чате.">Приветствие</button>
+            <button type="button" class="support-canned-chip" data-canned="Уточните, пожалуйста, дату и сумму операции — так я быстрее найду причину.">Уточнить данные</button>
+            <button type="button" class="support-canned-chip" data-canned="Попробуйте обновить страницу и повторить действие. Если ошибка останется, пришлите её текст — проверим вместе.">Обновить страницу</button>
+            <button type="button" class="support-canned-chip" data-canned="Готово! Если вопрос решён, закройте обращение — при необходимости его можно открыть заново.">Завершение</button>
+          </div>
+          {% endif %}
+          {{ reply_form.message(class_='form-control support-input', rows=3, maxlength=2000, placeholder='Напишите сообщение…', **{'aria-label': 'Сообщение'}) }}
+          {% if staff %}
+          <label class="support-note-toggle">
+            {{ reply_form.internal(class_='form-check-input') }}
+            <span><i class="bi bi-lock-fill"></i> Внутренняя заметка — автор её не увидит</span>
+          </label>
+          {% endif %}
+          <div class="support-reply-actions">
+            <span class="form-text">Ctrl+Enter — отправить</span>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i> Отправить</button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if rating_form %}
+    <div class="card shadow-soft mt-3 support-rating-card">
+      <div class="card-body">
+        <h2 class="h6 mb-1">Как мы справились?</h2>
+        {% if ticket.rating %}
+        <p class="text-muted small mb-2">
+          Вы оценили помощь: <strong class="text-reset">{{ rating_labels[ticket.rating] }} · {{ ticket.rating }}/5</strong>.
+          Оценку можно изменить.
+        </p>
+        {% if ticket.rating_comment %}<p class="support-rating-quote">«{{ ticket.rating_comment }}»</p>{% endif %}
+        {% else %}
+        <p class="text-muted small mb-2">Оцените, насколько помощник решил ваш вопрос. Это займёт пару секунд.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('support.rate', ticket_id=ticket.id) }}">
+          {{ rating_form.hidden_tag() }}
+          <div class="support-rating-options">
+            {% for subfield in rating_form.rating %}
+            {{ subfield(class_='btn-check') }}
+            <label class="support-rating-option" for="{{ subfield.id }}">
+              <i class="bi bi-star-fill" aria-hidden="true"></i>
+              <span>{{ rating_labels[subfield.data|int] }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {{ rating_form.comment(class_='form-control support-rating-comment', rows=2, maxlength=280, placeholder='Что можно улучшить? Необязательно') }}
+          <div class="support-reply-actions">
+            <span class="form-text">Оценка видна только вам и помощникам</span>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-star"></i> Отправить оценку</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Об обращении</h2>
+        <dl class="admin-facts">
+          <div><dt>Автор</dt><dd>{{ ticket.user.username }}</dd></div>
+          <div><dt>Тема</dt><dd>{{ ticket.subject }}</dd></div>
+          <div><dt>Статус</dt><dd>{{ status.label }}</dd></div>
+          <div><dt>Приоритет</dt><dd>
+            {% if ticket.priority == 'urgent' %}<span class="support-priority"><i class="bi bi-exclamation-triangle-fill"></i> Срочный</span>{% else %}Обычный{% endif %}
+          </dd></div>
+          <div><dt>Создано</dt><dd>{{ ticket.created_at.strftime('%d.%m.%Y %H:%M') }}</dd></div>
+          <div><dt>Сообщений</dt><dd>{{ messages|length }}{% if staff and notes_count %} <span class="text-muted">({{ notes_count }} {% if notes_count % 10 == 1 and notes_count % 100 != 11 %}заметка{% elif notes_count % 10 in [2, 3, 4] and notes_count % 100 not in [12, 13, 14] %}заметки{% else %}заметок{% endif %})</span>{% endif %}</dd></div>
+          <div><dt>Помощник</dt><dd>{{ ticket.assignee.username if ticket.assignee else 'не назначен' }}</dd></div>
+          {% if ticket.rating %}
+          <div><dt>Оценка</dt><dd><span class="support-rating-value"><i class="bi bi-star-fill"></i> {{ ticket.rating }}/5</span> · {{ rating_labels[ticket.rating] }}</dd></div>
+          {% endif %}
+        </dl>
+        {% if ticket.rating and ticket.rating_comment and staff %}
+        <p class="support-rating-quote mb-0">«{{ ticket.rating_comment }}»</p>
+        {% endif %}
+        {% if staff and ticket.status != 'closed' %}
+        <div class="d-grid gap-2 mt-3">
+          <form method="post" action="{{ url_for('support.assign', ticket_id=ticket.id) }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-light w-100">
+              <i class="bi {{ 'bi-x-circle' if ticket.assignee_id == current_user.id else 'bi-hand-index-thumb' }}"></i>
+              {{ 'Снять с себя' if ticket.assignee_id == current_user.id else 'Взять в работу' }}
+            </button>
+          </form>
+          <form method="post" action="{{ url_for('support.priority', ticket_id=ticket.id) }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-light w-100">
+              <i class="bi {{ 'bi-arrow-down-circle' if ticket.priority == 'urgent' else 'bi-exclamation-triangle' }}"></i>
+              {{ 'Снять срочность' if ticket.priority == 'urgent' else 'Пометить срочным' }}
+            </button>
+          </form>
+        </div>
+        {% endif %}
+        <p class="text-muted small mt-3 mb-0">
+          {% if staff %}Вы видите это обращение как помощник. Внутренние заметки видит только команда поддержки.{% else %}Обращение видно только вам и помощникам.{% endif %}
+        </p>
+        <a class="btn btn-soft btn-sm w-100 mt-3" href="{{ url_for('support.faq') }}"><i class="bi bi-book"></i> База знаний</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

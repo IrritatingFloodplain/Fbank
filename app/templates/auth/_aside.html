@@ -1,0 +1,20 @@
+{# Левая панель экранов входа и регистрации. Тексты правит администратор (см. /admin/content). #}
+{% set aside_title = title if title is defined and title else site.login_title %}
+{% set aside_accent = accent if accent is defined and accent else site.login_accent %}
+{% set parts = aside_title.split(aside_accent, 1) if aside_accent and aside_accent in aside_title else [] %}
+<aside class="auth-aside" aria-hidden="false">
+  <a class="auth-brand" href="{{ url_for('auth.login') }}"><i class="bi bi-wallet2"></i> FinanceTracker</a>
+  <div>
+    <h2>{% if parts %}{{ parts[0] }}<em>{{ aside_accent }}</em>{{ parts[1] }}{% else %}{{ aside_title }}{% endif %}</h2>
+  </div>
+  <ul class="auth-points">
+    {% for point in [site.point_1, site.point_2, site.point_3] if point %}
+    <li><i class="bi bi-check-lg"></i> {{ point }}</li>
+    {% endfor %}
+  </ul>
+  <div class="auth-art" aria-hidden="true">
+    <div class="auth-mock auth-mock-a"><small>Баланс</small><b>128 400</b></div>
+    <div class="auth-mock auth-mock-b"><small>Доход</small><b>+ 84 200</b></div>
+    <div class="auth-mock auth-mock-c"><small>Продукты</small><b>− 12 960</b></div>
+  </div>
+</aside>

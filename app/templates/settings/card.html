@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_errors, bank_card with context %}
+{% block title %}Оформление карты{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('dashboard.index') }}" aria-label="На главную"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">Оформление карты</h1>
+      <p class="text-muted mb-0">Тип, стиль, цвета, узор и подписи — результат виден сразу</p>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="card-editor-preview">
+      <div class="bank-card-slot">{{ bank_card(card, balance_cents|money, preview=true) }}</div>
+      <p class="text-muted small mt-3 mb-0"><i class="bi bi-eye"></i> Так карта выглядит на главной. Изменения применятся после сохранения.</p>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <form method="post" action="{{ url_for('settings.card') }}" id="card-form" novalidate>
+      {{ form.hidden_tag() }}
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Тип карты</h2>
+        <div class="card-type-grid">
+          {% for key, meta in card_types.items() %}
+          <div>
+            <input type="radio" class="btn-check" name="card_type" id="type-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if form.card_type.data == key else '' }}>
+            <label class="card-type-option" for="type-{{ key }}">
+              <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+              <span class="card-type-name">{{ meta.label }}</span>
+              <span class="card-type-note">{{ meta.note }}</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        {{ field_errors(form.card_type) }}
+      </div></section>
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Стиль</h2>
+        <div class="style-grid">
+          {% for key, preset in presets.items() %}
+          <div>
+            <input type="radio" class="btn-check" name="style" id="style-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if form.style.data == key else '' }}>
+            <label class="style-option" for="style-{{ key }}">
+              <span class="card-swatch" data-card-style="{{ key }}" data-swatch-for="{{ key }}"></span>
+              <span class="style-name">{{ preset[0] }}</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        {{ field_errors(form.style) }}
+
+        <div class="row g-3 mt-1">
+          <div class="col-6">
+            <label class="form-label" for="color1">Первый цвет</label>
+            <div class="color-row">
+              <input type="color" class="form-control form-control-color" id="color1" name="color1" value="{{ form.color1.data or '#2b4a63' }}" data-card-color>
+              <code data-color-label="color1">{{ form.color1.data or '#2b4a63' }}</code>
+            </div>
+            {{ field_errors(form.color1) }}
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="color2">Второй цвет</label>
+            <div class="color-row">
+              <input type="color" class="form-control form-control-color" id="color2" name="color2" value="{{ form.color2.data or '#6f8ba3' }}" data-card-color>
+              <code data-color-label="color2">{{ form.color2.data or '#6f8ba3' }}</code>
+            </div>
+            {{ field_errors(form.color2) }}
+          </div>
+          <div class="col-12 form-text mt-0">Выберите готовый стиль или измените любой цвет — стиль станет «Своим».</div>
+        </div>
+      </div></section>
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Узор</h2>
+        <div class="segmented" role="radiogroup" aria-label="Узор">
+          {% for key, label in patterns.items() %}
+          <input type="radio" class="btn-check" name="pattern" id="pattern-{{ key }}" value="{{ key }}" autocomplete="off" {{ 'checked' if form.pattern.data == key else '' }}>
+          <label class="segmented-item" for="pattern-{{ key }}">{{ label }}</label>
+          {% endfor %}
+        </div>
+        {{ field_errors(form.pattern) }}
+      </div></section>
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Надписи</h2>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="brand">{{ form.brand.label.text }}</label>
+            {{ form.brand(class_='form-control is-invalid' if form.brand.errors else 'form-control', maxlength=16, placeholder='FinanceTracker', **{'data-card-input': 'brand'}) }}
+            {{ field_errors(form.brand) }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="caption">{{ form.caption.label.text }}</label>
+            {{ form.caption(class_='form-control is-invalid' if form.caption.errors else 'form-control', maxlength=24, placeholder='Текущий баланс', **{'data-card-input': 'caption'}) }}
+            {{ field_errors(form.caption) }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="holder">{{ form.holder.label.text }}</label>
+            {{ form.holder(class_='form-control is-invalid' if form.holder.errors else 'form-control', maxlength=22, placeholder=current_user.username, **{'data-card-input': 'holder'}) }}
+            {{ field_errors(form.holder) }}
+            <div class="form-text">Пусто — будет имя пользователя.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="number_mode">{{ form.number_mode.label.text }}</label>
+            <select class="form-select {{ 'is-invalid' if form.number_mode.errors else '' }}" id="number_mode" name="number_mode" data-card-input="number_mode">
+              {% for value, label in form.number_mode.choices %}
+              <option value="{{ value }}" {{ 'selected' if form.number_mode.data == value else '' }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            {{ field_errors(form.number_mode) }}
+          </div>
+          <div class="col-12 col-md-6" id="digits-block">
+            <label class="form-label" for="number_digits">{{ form.number_digits.label.text }}</label>
+            {{ form.number_digits(class_='form-control is-invalid' if form.number_digits.errors else 'form-control', maxlength=4, inputmode='numeric', pattern='[0-9]{4}', placeholder='1234', autocomplete='off', **{'data-card-input': 'number_digits'}) }}
+            {{ field_errors(form.number_digits) }}
+          </div>
+        </div>
+      </div></section>
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Что показывать</h2>
+        <div class="form-check mb-2">
+          {{ form.show_chip(class_='form-check-input', **{'data-card-input': 'show_chip'}) }}
+          <label class="form-check-label" for="show_chip">Чип на карте</label>
+        </div>
+        <div class="form-check">
+          {{ form.hide_balance(class_='form-check-input', **{'data-card-input': 'hide_balance'}) }}
+          <label class="form-check-label" for="hide_balance">Скрывать сумму на карте <span class="text-muted">(остальные показатели на главной не меняются)</span></label>
+        </div>
+      </div></section>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-ghost btn-ghost-danger" form="card-reset-form"><i class="bi bi-arrow-counterclockwise"></i> Сбросить</button>
+        <div class="form-actions-main">
+          <a class="btn btn-light" href="{{ url_for('dashboard.index') }}">Отмена</a>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить карту</button>
+        </div>
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('settings.card_reset') }}" id="card-reset-form">{{ form.hidden_tag() }}</form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="card-data">{{ card_payload|tojson }}</script>
+{% endblock %}

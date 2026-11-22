@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Ошибка сервера{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">500</div>
+  <h1 class="h3">Что-то пошло не так</h1>
+  <p class="text-muted">На сервере произошла ошибка. Ваши данные не пострадали — попробуйте повторить действие позже.</p>
+  <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">На главную</a>
+</div>
+{% endblock %}

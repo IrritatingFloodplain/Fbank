@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_macros.html" import amount_badge, kind_pill, render_pagination, csrf_field with context %}
+{% block title %}Операции{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Операции</h1>
+    <p class="text-muted mb-0">Все доходы и расходы</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-soft" href="{{ url_for('transactions.import_upload') }}"><i class="bi bi-upload"></i> Импорт из банка</a>
+    <a class="btn btn-soft" href="{{ url_for('transactions.export_csv', **filters.query_args(page=None)) }}"><i class="bi bi-download"></i> Экспорт CSV</a>
+    <a class="btn btn-primary" href="{{ url_for('transactions.add') }}"><i class="bi bi-plus-lg"></i> Добавить</a>
+  </div>
+</div>
+
+<div class="card shadow-soft mb-3">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('transactions.index') }}" class="row g-2 align-items-end">
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="date_from">С даты</label>
+        <input type="date" class="form-control" id="date_from" name="date_from" value="{{ filters.date_from.isoformat() if filters.date_from else '' }}">
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="date_to">По дату</label>
+        <input type="date" class="form-control" id="date_to" name="date_to" value="{{ filters.date_to.isoformat() if filters.date_to else '' }}">
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="kind">Тип</label>
+        <select class="form-select" id="kind" name="kind">
+          <option value="">Все</option>
+          <option value="income" {{ 'selected' if filters.kind == 'income' else '' }}>Доходы</option>
+          <option value="expense" {{ 'selected' if filters.kind == 'expense' else '' }}>Расходы</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <label class="form-label" for="category_id">Категория</label>
+        <select class="form-select" id="category_id" name="category_id">
+          <option value="">Все</option>
+          <optgroup label="Доходы">
+            {% for c in categories if c.kind == 'income' %}
+            <option value="{{ c.id }}" {{ 'selected' if filters.category_id == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+          </optgroup>
+          <optgroup label="Расходы">
+            {% for c in categories if c.kind == 'expense' %}
+            <option value="{{ c.id }}" {{ 'selected' if filters.category_id == c.id else '' }}>{{ c.name }}</option>
+            {% endfor %}
+          </optgroup>
+        </select>
+      </div>
+      <div class="col-12 col-md-6 col-xl-2">
+        <label class="form-label" for="sort">Сортировка</label>
+        <select class="form-select" id="sort" name="sort">
+          <option value="date_desc" {{ 'selected' if filters.sort == 'date_desc' else '' }}>Сначала новые</option>
+          <option value="date_asc" {{ 'selected' if filters.sort == 'date_asc' else '' }}>Сначала старые</option>
+          <option value="amount_desc" {{ 'selected' if filters.sort == 'amount_desc' else '' }}>Сумма: по убыванию</option>
+          <option value="amount_asc" {{ 'selected' if filters.sort == 'amount_asc' else '' }}>Сумма: по возрастанию</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-6 col-xl-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">Применить</button>
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-light btn-icon" title="Сбросить фильтры" aria-label="Сбросить фильтры"><i class="bi bi-x-lg"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Доходы (по фильтру)</div><div class="stat-value-sm text-income">{{ totals.income|money }}</div></div></div>
+  <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Расходы (по фильтру)</div><div class="stat-value-sm text-expense">{{ totals.expense|money }}</div></div></div>
+  <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Разница</div><div class="stat-value-sm {{ 'text-income' if totals.balance >= 0 else 'text-expense' }}">{{ totals.balance|money }}</div></div></div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    {% if pagination.items %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>
+              <a class="sort-link" href="{{ url_for('transactions.index', **filters.query_args(sort=('date_asc' if filters.sort == 'date_desc' else 'date_desc'), page=None)) }}">
+                Дата {% if filters.sort == 'date_desc' %}<i class="bi bi-caret-down-fill"></i>{% elif filters.sort == 'date_asc' %}<i class="bi bi-caret-up-fill"></i>{% endif %}
+              </a>
+            </th>
+            <th>Тип</th>
+            <th>Категория</th>
+            <th class="d-none d-md-table-cell">Комментарий</th>
+            <th class="text-end">
+              <a class="sort-link" href="{{ url_for('transactions.index', **filters.query_args(sort=('amount_asc' if filters.sort == 'amount_desc' else 'amount_desc'), page=None)) }}">
+                Сумма {% if filters.sort == 'amount_desc' %}<i class="bi bi-caret-down-fill"></i>{% elif filters.sort == 'amount_asc' %}<i class="bi bi-caret-up-fill"></i>{% endif %}
+              </a>
+            </th>
+            <th class="text-end">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for tx in pagination.items %}
+          <tr>
+            <td class="text-nowrap">{{ tx.date|date_ru }}</td>
+            <td>{{ kind_pill(tx.kind) }}</td>
+            <td>{{ tx.category.name }}</td>
+            <td class="d-none d-md-table-cell text-muted text-truncate-cell">{{ tx.comment }}</td>
+            <td class="text-end text-nowrap">{{ amount_badge(tx) }}</td>
+            <td class="text-end text-nowrap">
+              <div class="row-actions">
+              <a class="btn btn-light btn-icon" href="{{ url_for('transactions.edit', transaction_id=tx.id) }}" title="Редактировать" aria-label="Редактировать"><i class="bi bi-pencil"></i></a>
+              <button type="button" class="btn btn-light btn-icon btn-icon-danger" data-bs-toggle="modal" data-bs-target="#deleteTransactionModal"
+                      data-action="{{ url_for('transactions.delete', transaction_id=tx.id) }}"
+                      data-summary="{{ tx.date|date_ru }} · {{ tx.category.name }} · {{ tx.amount_cents|money }}"
+                      title="Удалить" aria-label="Удалить"><i class="bi bi-trash"></i></button>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 mt-3">
+      <span class="text-muted small">Найдено операций: {{ pagination.total }}</span>
+      {{ render_pagination(pagination, 'transactions.index', filters) }}
+    </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-receipt"></i>
+        <p>{{ 'По выбранным фильтрам операций нет' if filters.is_active else 'Операций пока нет' }}</p>
+        <a class="btn btn-primary" href="{{ url_for('transactions.add') }}">Добавить операцию</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="deleteTransactionModal" tabindex="-1" aria-labelledby="deleteTransactionTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="deleteTransactionForm" action="">
+        {{ csrf_field() }}
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteTransactionTitle">Удалить операцию?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-1">Операция будет удалена без возможности восстановления.</p>
+          <p class="fw-semibold mb-0" id="deleteTransactionSummary"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_errors with context %}
+{% block title %}{{ 'Изменить продукт' if account else 'Новый продукт' }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('accounts.index') }}" aria-label="К счетам и картам"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">{{ 'Изменить продукт' if account else 'Новый продукт' }}</h1>
+      <p class="text-muted mb-0">{{ 'Обновите данные счёта, карты или кредита' if account else 'Карта, счёт, вклад, кредит или ипотека' }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    <form method="post" id="account-form" novalidate>
+      {{ form.hidden_tag() }}
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Тип продукта</h2>
+        <div class="account-kind-grid account-kind-grid-sm">
+          {% for key, meta in kinds.items() %}
+          <div>
+            <input type="radio" class="btn-check" name="kind" id="kind-{{ key }}" value="{{ key }}" autocomplete="off"
+                   data-amount-label="{{ meta.balance_label }}, {{ currency_sign }}"
+                   data-limit-label="{{ meta.limit_label }}, {{ currency_sign }}"
+                   {{ 'checked' if form.kind.data == key else '' }}>
+            <label class="account-kind account-kind-option" for="kind-{{ key }}">
+              <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+              <span class="account-kind-name">{{ meta.label }}</span>
+              <span class="account-kind-note">{{ meta.note }}</span>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        {{ field_errors(form.kind) }}
+      </div></section>
+
+      <section class="card shadow-soft mb-3"><div class="card-body p-4">
+        <h2 class="h6 mb-3">Данные</h2>
+        <div class="row g-3">
+          <div class="col-12">
+            {{ form.title.label(class_='form-label') }}
+            {{ form.title(class_='form-control is-invalid' if form.title.errors else 'form-control', maxlength=60, placeholder='Например, Зарплатная карта') }}
+            {{ field_errors(form.title) }}
+            <div class="form-text">Если оставить пустым, подставим название типа продукта.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            {{ form.institution.label(class_='form-label') }}
+            {{ form.institution(class_='form-control is-invalid' if form.institution.errors else 'form-control', maxlength=60, placeholder='Например, Т-Банк') }}
+            {{ field_errors(form.institution) }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="amount" data-account-amount-label>{{ form.amount.label.text }}</label>
+            {{ form.amount(class_='form-control is-invalid' if form.amount.errors else 'form-control', inputmode='decimal', placeholder='0,00') }}
+            {{ field_errors(form.amount) }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="limit" data-account-limit-label>{{ form.limit.label.text }}</label>
+            {{ form.limit(class_='form-control is-invalid' if form.limit.errors else 'form-control', inputmode='decimal', placeholder='Необязательно') }}
+            {{ field_errors(form.limit) }}
+          </div>
+          <div class="col-12 col-md-6">
+            {{ form.rate.label(class_='form-label') }}
+            {{ form.rate(class_='form-control is-invalid' if form.rate.errors else 'form-control', inputmode='decimal', placeholder='Например, 12,5') }}
+            {{ field_errors(form.rate) }}
+          </div>
+        </div>
+        <p class="form-text mt-3 mb-0">
+          Для карт и счетов укажите, сколько на них есть. Для кредитов и ипотеки — сколько осталось выплатить.
+          Лимит и ставка необязательны.
+        </p>
+      </div></section>
+
+      <div class="form-actions">
+        <div class="form-actions-main">
+          <a class="btn btn-light" href="{{ url_for('accounts.index') }}">Отмена</a>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ 'Сохранить' if account else 'Открыть продукт' }}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Как считается итог</h2>
+        <ul class="account-help">
+          <li><i class="bi bi-arrow-down-left text-income"></i> Карты, счета, вклады и инвестиции увеличивают активы.</li>
+          <li><i class="bi bi-arrow-up-right text-expense"></i> Кредиты, ипотека и долг по кредитной карте — обязательства.</li>
+          <li><i class="bi bi-calculator"></i> Чистый капитал — это активы минус обязательства.</li>
+        </ul>
+        <p class="text-muted small mb-0">Первый добавленный продукт станет основным и появится в окне карты на главной. Основной продукт можно сменить в любой момент.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

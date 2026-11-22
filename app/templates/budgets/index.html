@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field, render_select, month_switcher, budget_bar, budget_message, csrf_field with context %}
+{% block title %}Бюджеты{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Бюджеты</h1>
+    <p class="text-muted mb-0">{{ month_title }}</p>
+  </div>
+  {{ month_switcher('budgets.index', month_value, prev_month_value, next_month_value, 'Выбор месяца') }}
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Задать бюджет</h2>
+        <form method="post" action="{{ url_for('budgets.save') }}" novalidate>
+          {{ form.hidden_tag() }}
+          {{ render_select(form.category_id) }}
+          <div class="mb-3">
+            {{ form.month.label(class_='form-label') }}
+            {{ form.month(class_='form-control is-invalid' if form.month.errors else 'form-control', type='month', min='2000-01', max='2100-12') }}
+            {% for error in form.month.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+          {{ render_field(form.amount, placeholder='0,00', autocomplete='off', help='Если бюджет на этот месяц уже есть, он будет обновлён.') }}
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check-lg"></i> Сохранить бюджет</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-8">
+    {% if statuses %}
+      {% for s in statuses %}
+      <div class="card shadow-soft mb-3 budget-card budget-{{ s.state }}">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h2 class="h6 mb-0">{{ s.title }}</h2>
+              <div class="small">{{ budget_message(s) }}</div>
+            </div>
+            <div class="row-actions">
+              <a class="btn btn-light btn-icon" href="{{ url_for('budgets.edit', budget_id=s.budget.id) }}" title="Изменить" aria-label="Изменить"><i class="bi bi-pencil"></i></a>
+              <button type="button" class="btn btn-light btn-icon btn-icon-danger" data-bs-toggle="modal" data-bs-target="#deleteBudgetModal"
+                      data-action="{{ url_for('budgets.delete', budget_id=s.budget.id) }}" data-name="{{ s.title }}"
+                      title="Удалить" aria-label="Удалить"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+          {{ budget_bar(s) }}
+          <div class="row text-center mt-3 g-2">
+            <div class="col-4"><div class="small text-muted">Бюджет</div><div class="fw-semibold">{{ s.amount|money }}</div></div>
+            <div class="col-4"><div class="small text-muted">Потрачено</div><div class="fw-semibold text-expense">{{ s.spent|money }}</div></div>
+            <div class="col-4">
+              <div class="small text-muted">{{ 'Перерасход' if s.remaining < 0 else 'Осталось' }}</div>
+              <div class="fw-semibold {{ 'text-expense' if s.remaining < 0 else 'text-income' }}">{{ (s.remaining|abs)|money }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card shadow-soft"><div class="card-body">
+        <div class="empty-state"><i class="bi bi-piggy-bank"></i><p>На {{ month_title|lower }} бюджеты не заданы. Создайте первый — слева.</p></div>
+      </div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="deleteBudgetModal" tabindex="-1" aria-labelledby="deleteBudgetTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="deleteBudgetForm" action="">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteBudgetTitle">Удалить бюджет?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body"><p class="mb-0">Бюджет «<span id="deleteBudgetName" class="fw-semibold"></span>» будет удалён. Операции не изменятся.</p></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

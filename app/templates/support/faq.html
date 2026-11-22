@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}База знаний · Поддержка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('support.index') }}" aria-label="К поддержке" title="Назад"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">База знаний</h1>
+      <p class="text-muted mb-0">Короткие ответы на частые вопросы — возможно, решат всё без обращения</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{{ url_for('support.new') }}"><i class="bi bi-plus-lg"></i> Новое обращение</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="card shadow-soft mb-3">
+      <div class="card-body">
+        <form class="faq-search" method="get" action="{{ url_for('support.faq') }}" role="search">
+          {% if topic %}<input type="hidden" name="topic" value="{{ topic }}">{% endif %}
+          <div class="input-group">
+            <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+            <input class="form-control" type="search" name="q" value="{{ query }}" maxlength="80" placeholder="Например: импорт, пароль, бюджет" aria-label="Поиск по базе знаний">
+            <button class="btn btn-primary" type="submit">Найти</button>
+          </div>
+        </form>
+        {% if query %}
+        <div class="faq-search-note">
+          {% if total %}Найдено статей: <strong>{{ total }}</strong> по запросу «{{ query }}»{% else %}По запросу «{{ query }}» ничего не нашлось{% endif %}
+          <a href="{{ url_for('support.faq', topic=topic or None) }}">Сбросить поиск</a>
+        </div>
+        {% else %}
+        <div class="faq-search-note">Всего статей: <strong>{{ total_articles }}</strong>. Ищите по слову или выберите тему справа.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if groups %}
+      {% for key, meta, articles in groups %}
+      <section class="card shadow-soft faq-section" id="topic-{{ key }}">
+        <div class="card-body">
+          <div class="faq-head">
+            <span class="faq-head-icon"><i class="bi {{ meta.icon }}" aria-hidden="true"></i></span>
+            <div>
+              <h2 class="h6 mb-1">{{ meta.label }}</h2>
+              <p class="text-muted small mb-0">{{ meta.note }}</p>
+            </div>
+            <span class="account-count">{{ articles|length }}</span>
+          </div>
+          {% for article in articles %}
+          <article class="faq-article" id="article-{{ article.slug }}">
+            <h3 class="faq-article-title">{{ article.title }}</h3>
+            <p class="faq-article-body">{{ article.body }}</p>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    {% else %}
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <div class="empty-state">
+          <i class="bi bi-search"></i>
+          <p>Ничего не нашлось. Попробуйте другое слово или напишите в поддержку — поможем вручную.</p>
+          <div class="d-flex flex-wrap justify-content-center gap-2">
+            {% if query %}<a class="btn btn-light" href="{{ url_for('support.faq', topic=topic or None) }}">Сбросить поиск</a>{% endif %}
+            <a class="btn btn-primary" href="{{ url_for('support.new') }}">Написать в поддержку</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft mb-3">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Темы</h2>
+        <nav class="faq-topics" aria-label="Темы базы знаний">
+          <a class="faq-topic-link {{ 'active' if not topic else '' }}" href="{{ url_for('support.faq', q=query or None) }}">
+            <span><i class="bi bi-grid"></i> Все темы</span>
+            <span class="faq-topic-count">{{ total_articles }}</span>
+          </a>
+          {% for key, meta in topics.items() %}
+          <a class="faq-topic-link {{ 'active' if topic == key else '' }}" href="{{ url_for('support.faq', topic=key, q=query or None) }}">
+            <span><i class="bi {{ meta.icon }}"></i> {{ meta.label }}</span>
+            <span class="faq-topic-count">{{ topic_counts[key] }}</span>
+          </a>
+          {% endfor %}
+        </nav>
+      </div>
+    </div>
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <h2 class="h6 mb-1">Не нашли ответ?</h2>
+        <p class="text-muted small mb-3">Опишите ситуацию — помощник разберётся и ответит в чате. Обычно это занимает несколько минут.</p>
+        <div class="d-grid gap-2">
+          <a class="btn btn-primary" href="{{ url_for('support.new') }}"><i class="bi bi-chat-dots"></i> Новое обращение</a>
+          <a class="btn btn-light" href="{{ url_for('support.index') }}"><i class="bi bi-life-preserver"></i> Мои обращения</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from "_macros.html" import kind_pill, csrf_field with context %}
+{% block title %}Проверка импорта{% endblock %}
+
+{% macro column_select(name) %}
+  <label class="form-label" for="map_{{ name }}">{{ field_labels[name] }}</label>
+  <select class="form-select" id="map_{{ name }}" name="map_{{ name }}">
+    <option value="">— не использовать —</option>
+    {% for header in parsed.headers %}
+      <option value="{{ loop.index0 }}" {{ 'selected' if options.mapping.get(name) == loop.index0 else '' }}>{{ loop.index }}. {{ header or '(без названия)' }}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('transactions.import_upload') }}" aria-label="Другой файл"><i class="bi bi-arrow-left"></i></a>
+    <div>
+        <h1 class="h3 mb-1">Проверка перед импортом</h1>
+        <p class="text-muted mb-0">Убедитесь, что колонки подобраны верно. Операции будут записаны только после нажатия «Импортировать».</p>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('transactions.import_review', token=token) }}">
+  {{ csrf_field() }}
+
+  <div class="card shadow-soft mb-3"><div class="card-body p-4">
+    <h2 class="h6 mb-3">1. Колонки файла</h2>
+    <div class="table-responsive mb-3">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr>{% for header in parsed.headers %}<th>{{ loop.index }}. {{ header or '—' }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for line, cells in sample_rows %}
+          <tr>{% for i in range(parsed.width) %}<td class="text-nowrap small">{{ cells[i] if i < cells|length else '' }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('date') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('description') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('category') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('amount') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('debit') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('credit') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">{{ column_select('type') }}</div>
+      <div class="col-12 col-md-6 col-xl-4">
+        <label class="form-label" for="amount_mode">Схема сумм</label>
+        <select class="form-select" id="amount_mode" name="amount_mode">
+          <option value="signed" {{ 'selected' if options.amount_mode == 'signed' else '' }}>Одна колонка суммы со знаком</option>
+          <option value="split" {{ 'selected' if options.amount_mode == 'split' else '' }}>Две колонки: списание и зачисление</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-6 col-xl-4">
+        <label class="form-label" for="date_order">Формат даты</label>
+        <select class="form-select" id="date_order" name="date_order">
+          <option value="dmy" {{ 'selected' if options.date_order == 'dmy' else '' }}>День / месяц / год (24.10.2026)</option>
+          <option value="mdy" {{ 'selected' if options.date_order == 'mdy' else '' }}>Месяц / день / год (10/24/2026)</option>
+        </select>
+        <div class="form-text">Формат ГГГГ-ММ-ДД распознаётся всегда.</div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="card shadow-soft mb-3"><div class="card-body p-4">
+    <h2 class="h6 mb-3">2. Параметры</h2>
+    <div class="row g-3">
+      <div class="col-12 col-lg-6">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="skip_duplicates" name="skip_duplicates" value="1" {{ 'checked' if skip_duplicates else '' }}>
+          <label class="form-check-label" for="skip_duplicates">Пропускать дубликаты (такая же дата, сумма и описание уже есть)</label>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="create_categories" name="create_categories" value="1" {{ 'checked' if create_categories else '' }}>
+          <label class="form-check-label" for="create_categories">Создавать категории из файла, если таких у вас ещё нет</label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="flip_sign" name="flip_sign" value="1" {{ 'checked' if options.flip_sign else '' }}>
+          <label class="form-check-label" for="flip_sign">Поменять местами доходы и расходы (если в выписке знаки наоборот)</label>
+        </div>
+      </div>
+      <div class="col-12 col-lg-6">
+        <div class="row g-2">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="fallback_expense">Если категория не найдена — расход</label>
+            <select class="form-select" id="fallback_expense" name="fallback_expense">
+              {% for c in categories if c.kind == 'expense' %}<option value="{{ c.id }}" {{ 'selected' if fallback_expense == c.id else '' }}>{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="fallback_income">Если категория не найдена — доход</label>
+            <select class="form-select" id="fallback_income" name="fallback_income">
+              {% for c in categories if c.kind == 'income' %}<option value="{{ c.id }}" {{ 'selected' if fallback_income == c.id else '' }}>{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="card shadow-soft mb-3"><div class="card-body p-4">
+    <h2 class="h6 mb-3">3. Предпросмотр</h2>
+    {% if error %}
+      <div class="alert alert-danger mb-0"><i class="bi bi-exclamation-octagon-fill"></i> {{ error }}</div>
+    {% else %}
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="stat-card stat-compact"><div class="stat-label">Будет добавлено</div><div class="stat-value-sm">{{ plan.to_import|length }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card stat-compact"><div class="stat-label">Доходы</div><div class="stat-value-sm text-income">{{ plan.income_cents|money }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card stat-compact"><div class="stat-label">Расходы</div><div class="stat-value-sm text-expense">{{ plan.expense_cents|money }}</div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card stat-compact"><div class="stat-label">Пропущено</div><div class="stat-value-sm">{{ plan.duplicates + result.skipped_zero + result.error_count }}</div>
+          <div class="stat-note">дубликаты {{ plan.duplicates }} · нулевые {{ result.skipped_zero }} · с ошибками {{ result.error_count }}</div></div></div>
+      </div>
+
+      {% if plan.new_categories %}
+        <p class="small mb-3"><i class="bi bi-tags"></i> Будут созданы категории: {% for kind, name in plan.new_categories %}<span class="badge text-bg-secondary">{{ name }}</span> {% endfor %}</p>
+      {% endif %}
+
+      {% if result.errors %}
+        <div class="alert alert-warning">
+          <div class="fw-semibold mb-1">Строки с ошибками будут пропущены ({{ result.error_count }}):</div>
+          <ul class="mb-0 small">{% for message in result.errors %}<li>{{ message }}</li>{% endfor %}</ul>
+          {% if result.error_count > result.errors|length %}<div class="small mt-1">…и ещё {{ result.error_count - result.errors|length }}.</div>{% endif %}
+        </div>
+      {% endif %}
+
+      {% if plan.items %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Дата</th><th>Тип</th><th>Категория</th><th class="d-none d-md-table-cell">Описание</th><th class="text-end">Сумма</th><th></th></tr></thead>
+          <tbody>
+          {% for item in plan.items[:preview_limit] %}
+            <tr class="{{ 'text-muted' if item.duplicate else '' }}">
+              <td class="text-nowrap">{{ item.row.date|date_ru }}</td>
+              <td>{{ kind_pill(item.row.kind) }}</td>
+              <td>{{ item.category_name }}{% if item.is_new_category %} <span class="badge text-bg-info">новая</span>{% endif %}</td>
+              <td class="d-none d-md-table-cell text-muted text-truncate-cell">{{ item.row.comment }}</td>
+              <td class="text-end text-nowrap">
+                {% if item.row.kind == 'income' %}<span class="amount amount-income">+{{ item.row.cents|money }}</span>{% else %}<span class="amount amount-expense">−{{ item.row.cents|money }}</span>{% endif %}
+              </td>
+              <td class="text-end">{% if item.duplicate %}<span class="badge text-bg-warning">уже есть</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if plan.items|length > preview_limit %}<p class="text-muted small mt-2 mb-0">Показаны первые {{ preview_limit }} из {{ plan.items|length }} строк.</p>{% endif %}
+      {% else %}
+        <div class="empty-state"><i class="bi bi-inbox"></i><p>В файле не найдено подходящих операций. Проверьте выбранные колонки.</p></div>
+      {% endif %}
+    {% endif %}
+  </div></div>
+
+  <div class="form-actions">
+    <button type="submit" name="do" value="preview" class="btn btn-soft"><i class="bi bi-arrow-repeat"></i> Обновить предпросмотр</button>
+    <a class="btn btn-ghost" href="{{ url_for('transactions.index') }}">Отмена</a>
+    <button type="submit" name="do" value="import" class="btn btn-primary" {{ 'disabled' if error or not plan or not plan.to_import else '' }}><i class="bi bi-check-lg"></i> Импортировать{% if plan %} ({{ plan.to_import|length }}){% endif %}</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% from "_macros.html" import amount_badge, month_switcher, budget_bar, budget_message, bank_card with context %}
+{% block title %}Главная{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Главная</h1>
+    <p class="text-muted mb-0">Сводка за {{ month_title|lower }}</p>
+  </div>
+  {{ month_switcher('dashboard.index', month_value, prev_month_value, next_month_value, 'Выбор месяца') }}
+</div>
+
+{% if slogan %}
+<figure class="motto">
+  <div class="motto-head"><i class="bi bi-quote"></i> Девиз дня</div>
+  <blockquote class="motto-text">{{ slogan.text }}</blockquote>
+  {% if slogan.author %}<figcaption class="motto-author">— {{ slogan.author }}</figcaption>{% endif %}
+</figure>
+{% endif %}
+
+{# Карта и показатели. Нажатие на карту плавно приближает её в панель со всеми функциями (см. блок modals и main.js) #}
+<section class="wallet row g-4 mb-4 align-items-center" aria-label="Карта и показатели">
+  <div class="col-12 col-lg-5">
+    <div class="bank-card-slot" id="bank-card-slot">
+      {{ bank_card(card, all_totals.balance|money) }}
+    </div>
+    <div class="wallet-actions">
+      <button type="button" class="btn btn-light" data-open-sheet><i class="bi bi-grid-3x3-gap-fill"></i> Все функции</button>
+      <a class="btn btn-light" href="{{ url_for('settings.card') }}"><i class="bi bi-palette2"></i> Настроить карту</a>
+    </div>
+    <p class="text-muted small mt-3 mb-0 wallet-hint"><i class="bi bi-hand-index"></i> Нажмите на карту — счета, карты и все функции</p>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="row g-3">
+      <div class="col-6">
+        <div class="stat-card">
+          <div class="stat-icon icon-income"><i class="bi bi-arrow-down-left"></i></div>
+          <div class="stat-label">Все доходы</div>
+          <div class="stat-value-sm text-income">{{ all_totals.income|money }}</div>
+        </div>
+      </div>
+      <div class="col-6">
+        <div class="stat-card">
+          <div class="stat-icon icon-expense"><i class="bi bi-arrow-up-right"></i></div>
+          <div class="stat-label">Все расходы</div>
+          <div class="stat-value-sm text-expense">{{ all_totals.expense|money }}</div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="stat-card stat-compact">
+          <div class="stat-label">Доходы · {{ month_title|lower }}</div>
+          <div class="stat-value-sm text-income">{{ month_totals.income|money }}</div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="stat-card stat-compact">
+          <div class="stat-label">Расходы · {{ month_title|lower }}</div>
+          <div class="stat-value-sm text-expense">{{ month_totals.expense|money }}</div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="stat-card stat-compact">
+          <div class="stat-label">Итог месяца</div>
+          <div class="stat-value-sm {{ 'text-income' if month_totals.balance >= 0 else 'text-expense' }}">{{ month_totals.balance|money }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# Раздел «Счета и карты»: реальные продукты пользователя и быстрый переход в отдельный раздел. #}
+<section class="cards-panel card shadow-soft mb-4" id="cards" aria-label="Счета и карты">
+  <div class="card-body">
+    <div class="cards-head">
+      <div>
+        <h2 class="h6 mb-1">Счета и карты</h2>
+        <p class="text-muted small mb-0">Карты, счета, вклады, кредиты и ипотека</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-light btn-sm" href="{{ url_for('accounts.index') }}">Все продукты</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('accounts.new') }}"><i class="bi bi-plus-lg"></i> Добавить</a>
+      </div>
+    </div>
+    {% if accounts %}
+    <div class="account-strip">
+      {% for item in accounts[:4] %}
+      <a class="account-mini" href="{{ url_for('accounts.edit', account_id=item.id) }}" data-account-kind="{{ item.kind }}">
+        <span class="account-mini-top">
+          <span class="account-mini-icon"><i class="bi {{ item.icon }}" aria-hidden="true"></i></span>
+          <span class="account-mini-kind">{{ item.kind_short }}</span>
+          {% if item.is_primary %}<span class="account-mini-primary">Основной</span>{% endif %}
+        </span>
+        <span class="account-mini-title">{{ item.title }}</span>
+        <span class="account-mini-amount {{ 'text-expense' if item.is_liability else 'text-income' }}">{{ item.balance_cents|money }}</span>
+        <span class="account-mini-note">{{ item.balance_label }}{% if item.rate is not none %} · {{ item.rate_text }} %{% endif %}</span>
+      </a>
+      {% endfor %}
+      <a class="account-mini account-mini-add" href="{{ url_for('accounts.new') }}">
+        <span class="account-mini-icon"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+        <span class="account-mini-title">Новый продукт</span>
+        <span class="account-mini-note">Карта, счёт, кредит или ипотека</span>
+      </a>
+    </div>
+    {% else %}
+    <div class="account-empty">
+      <div class="account-empty-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></div>
+      <div>
+        <p class="fw-semibold mb-1">Пока нет ни одного продукта</p>
+        <p class="text-muted small mb-2">Добавьте карту, счёт или кредит — они появятся здесь и в окне карты.</p>
+        <div class="account-quick">
+          {% for key, meta in account_kinds.items() %}
+          <a class="btn btn-soft btn-sm" href="{{ url_for('accounts.new', kind=key) }}"><i class="bi {{ meta.icon }}"></i> {{ meta.short }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if alerts %}
+<div class="card shadow-soft mb-3">
+  <div class="card-body">
+    <h2 class="h6 mb-3"><i class="bi bi-bell-fill text-warning"></i> Внимание: бюджеты</h2>
+    {% for status in alerts %}
+    <div class="mb-3">
+      <div class="d-flex justify-content-between flex-wrap gap-1">
+        <span class="fw-semibold">{{ status.title }}</span>
+        <span class="text-muted small">{{ status.spent|money }} из {{ status.amount|money }}</span>
+      </div>
+      {{ budget_bar(status) }}
+      <div class="small mt-1">{{ budget_message(status) }}</div>
+    </div>
+    {% endfor %}
+    <a href="{{ url_for('budgets.index', month=month_value) }}" class="small">Открыть бюджеты</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-5">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Расходы по категориям · {{ month_title|lower }}</h2>
+        {% if chart_data['expense']['values'] %}
+          <div class="chart-box"><canvas id="expenseChart"></canvas></div>
+        {% else %}
+          <div class="empty-state"><i class="bi bi-pie-chart"></i><p>В этом месяце расходов пока нет</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-7">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Доходы и расходы за 6 месяцев</h2>
+        <div class="chart-box"><canvas id="monthlyChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-xl-8">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 mb-0">Последние операции</h2>
+          <a href="{{ url_for('transactions.index') }}" class="small">Все операции</a>
+        </div>
+        {% if recent %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Дата</th><th>Категория</th><th class="d-none d-md-table-cell">Комментарий</th><th class="text-end">Сумма</th></tr></thead>
+            <tbody>
+            {% for tx in recent %}
+              <tr>
+                <td class="text-nowrap">{{ tx.date|date_ru }}</td>
+                <td>{{ tx.category.name }}</td>
+                <td class="d-none d-md-table-cell text-muted text-truncate-cell">{{ tx.comment }}</td>
+                <td class="text-end text-nowrap">{{ amount_badge(tx) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <div class="empty-state"><i class="bi bi-receipt"></i><p>Операций пока нет — добавьте первую</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Быстрые действия</h2>
+        <div class="quick-split">
+          <a class="btn btn-success btn-lg" href="{{ url_for('transactions.add', kind='income') }}"><i class="bi bi-arrow-down-left"></i> Доход</a>
+          <a class="btn btn-danger btn-lg" href="{{ url_for('transactions.add', kind='expense') }}"><i class="bi bi-arrow-up-right"></i> Расход</a>
+        </div>
+        <div class="quick-grid">
+          <a class="btn btn-soft" href="{{ url_for('accounts.index') }}"><i class="bi bi-wallet2"></i> Счета</a>
+          <a class="btn btn-soft" href="{{ url_for('budgets.index', month=month_value) }}"><i class="bi bi-piggy-bank"></i> Бюджеты</a>
+          <a class="btn btn-soft" href="{{ url_for('analytics.index') }}"><i class="bi bi-graph-up-arrow"></i> Аналитика</a>
+          <a class="btn btn-soft" href="{{ url_for('transactions.import_upload') }}"><i class="bi bi-upload"></i> Импорт</a>
+          <a class="btn btn-soft" href="{{ url_for('transactions.export_csv') }}"><i class="bi bi-download"></i> Экспорт</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+{# Панель карты: сюда main.js плавно «увеличивает» карту с главной страницы #}
+<div class="card-sheet" id="card-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-scrim" data-sheet-close></div>
+  <div class="sheet-body">
+    <button type="button" class="sheet-close" data-sheet-close aria-label="Закрыть"><i class="bi bi-x-lg"></i></button>
+    <div class="sheet-grid">
+      <div class="sheet-left">
+        <div class="sheet-card-slot" id="sheet-card-slot"></div>
+        {% if accounts %}
+        <div class="sheet-primary">
+          <span class="sheet-product-icon" data-account-kind="{{ accounts[0].kind }}"><i class="bi {{ accounts[0].icon }}" aria-hidden="true"></i></span>
+          <div class="text-truncate">
+            <div class="sheet-primary-label">Основной продукт</div>
+            <div class="fw-medium text-truncate">{{ accounts[0].title }}</div>
+          </div>
+          <div class="sheet-primary-amount {{ 'text-expense' if accounts[0].is_liability else 'text-income' }}">{{ accounts[0].balance_cents|money }}</div>
+        </div>
+        {% endif %}
+        <dl class="sheet-month">
+          <div><dt>Доходы · {{ month_title|lower }}</dt><dd class="text-income">{{ month_totals.income|money }}</dd></div>
+          <div><dt>Расходы · {{ month_title|lower }}</dt><dd class="text-expense">{{ month_totals.expense|money }}</dd></div>
+          <div><dt>Итог месяца</dt><dd class="{{ 'text-income' if month_totals.balance >= 0 else 'text-expense' }}">{{ month_totals.balance|money }}</dd></div>
+        </dl>
+      </div>
+      <div class="sheet-content">
+        <h2 class="sheet-title" id="sheet-title">{{ card.type_label }} карта</h2>
+
+        <div class="sheet-products">
+          <div class="sheet-products-head">
+            <span>Счета и карты</span>
+            <a href="{{ url_for('accounts.index') }}">Открыть раздел</a>
+          </div>
+          {% if accounts %}
+          <ul class="sheet-list sheet-product-list">
+            {% for item in accounts[:3] %}
+            <li>
+              <div class="sheet-product-main">
+                <span class="sheet-product-icon" data-account-kind="{{ item.kind }}"><i class="bi {{ item.icon }}" aria-hidden="true"></i></span>
+                <div class="text-truncate">
+                  <div class="fw-medium text-truncate">{{ item.title }}</div>
+                  <div class="small text-muted text-truncate">{{ item.kind_label }}{% if item.is_primary %} · основной{% endif %}</div>
+                </div>
+              </div>
+              <div class="text-nowrap {{ 'text-expense' if item.is_liability else 'text-income' }}">{{ item.balance_cents|money }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-muted small mb-2">Пока пусто — добавьте первый продукт, и он появится здесь.</p>
+          {% endif %}
+          <div class="sheet-product-add">
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='debit') }}"><i class="bi bi-credit-card-2-front"></i> Карта</a>
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='savings') }}"><i class="bi bi-safe2"></i> Счёт</a>
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='deposit') }}"><i class="bi bi-piggy-bank"></i> Вклад</a>
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='credit') }}"><i class="bi bi-credit-card"></i> Кредитка</a>
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='loan') }}"><i class="bi bi-cash-coin"></i> Кредит</a>
+            <a class="btn btn-light btn-sm" href="{{ url_for('accounts.new', kind='mortgage') }}"><i class="bi bi-house-door"></i> Ипотека</a>
+          </div>
+        </div>
+
+        <div class="sheet-tiles">
+          <a class="sheet-tile" href="{{ url_for('transactions.add', kind='income') }}"><i class="bi bi-arrow-down-left"></i><span>Пополнить<br>(доход)</span></a>
+          <a class="sheet-tile" href="{{ url_for('transactions.add', kind='expense') }}"><i class="bi bi-arrow-up-right"></i><span>Потратить<br>(расход)</span></a>
+          <a class="sheet-tile" href="{{ url_for('transactions.index') }}"><i class="bi bi-arrow-left-right"></i><span>История<br>операций</span></a>
+          <a class="sheet-tile" href="{{ url_for('transactions.import_upload') }}"><i class="bi bi-upload"></i><span>Импорт<br>из банка</span></a>
+          <a class="sheet-tile" href="{{ url_for('transactions.export_csv') }}"><i class="bi bi-download"></i><span>Экспорт<br>в CSV</span></a>
+          <a class="sheet-tile" href="{{ url_for('budgets.index', month=month_value) }}"><i class="bi bi-piggy-bank"></i><span>Бюджеты</span></a>
+          <a class="sheet-tile" href="{{ url_for('categories.index') }}"><i class="bi bi-tags"></i><span>Категории</span></a>
+          <a class="sheet-tile" href="{{ url_for('analytics.index') }}"><i class="bi bi-graph-up-arrow"></i><span>Аналитика</span></a>
+          <a class="sheet-tile" href="{{ url_for('settings.card') }}"><i class="bi bi-palette2"></i><span>Оформление<br>карты</span></a>
+          <a class="sheet-tile" href="{{ url_for('settings.index') }}"><i class="bi bi-circle-half"></i><span>Тема<br>и валюта</span></a>
+        </div>
+
+        {% if alerts %}
+        <h3 class="sheet-subtitle">Внимание: бюджеты</h3>
+        <ul class="sheet-list">
+          {% for status in alerts %}
+          <li>
+            <div><div class="fw-medium">{{ status.title }}</div><div class="small text-muted">{{ status.spent|money }} из {{ status.amount|money }}</div></div>
+            <div class="small text-end">{{ budget_message(status) }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        <h3 class="sheet-subtitle">Последние операции</h3>
+        {% if recent %}
+        <ul class="sheet-list">
+          {% for tx in recent[:6] %}
+          <li>
+            <div class="text-truncate"><div class="fw-medium text-truncate">{{ tx.category.name }}</div><div class="small text-muted text-truncate">{{ tx.date|date_ru }}{% if tx.comment %} · {{ tx.comment }}{% endif %}</div></div>
+            <div class="text-nowrap">{{ amount_badge(tx) }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted">Операций пока нет — начните с «Пополнить» или импортируйте историю из банка.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="chart-data">{{ chart_data|tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}

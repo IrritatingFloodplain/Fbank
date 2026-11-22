@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="{{ theme_mode }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Учёт финансов{% endblock %} · FinanceTracker</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/manrope@5/index.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% if current_user.is_authenticated %}<link rel="stylesheet" href="{{ url_for('settings.theme_css') }}">{% endif %}
+</head>
+<body data-currency="{{ currency_code }}">
+<div class="app-shell {{ 'has-sidebar' if current_user.is_authenticated else 'guest' }}">
+  {% if current_user.is_authenticated %}
+  <aside class="sidebar d-none d-lg-flex">
+    <a class="brand" href="{{ url_for('dashboard.index') }}"><i class="bi bi-wallet2"></i> FinanceTracker</a>
+    <a class="btn btn-primary btn-lg sidebar-cta" href="{{ url_for('transactions.add') }}"><i class="bi bi-plus-lg"></i> Новая операция</a>
+    {% include "_nav.html" %}
+    {% include "_user_box.html" %}
+  </aside>
+  {% endif %}
+
+  <div class="app-main">
+    {% if current_user.is_authenticated %}
+    <header class="topbar d-lg-none">
+      <a class="brand" href="{{ url_for('dashboard.index') }}"><i class="bi bi-wallet2"></i> FinanceTracker</a>
+      <a class="btn btn-light btn-icon" href="{{ url_for('settings.index') }}" aria-label="Настройки" title="Настройки"><i class="bi bi-gear"></i></a>
+    </header>
+    {% endif %}
+
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category in ['success', 'danger', 'warning', 'info'] else 'info' }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+          </div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% if current_user.is_authenticated %}
+<div class="offcanvas offcanvas-start" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title brand" id="mobileMenuLabel"><i class="bi bi-wallet2"></i> FinanceTracker</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Закрыть"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column">
+    {% include "_nav.html" %}
+    {% include "_user_box.html" %}
+  </div>
+</div>
+<nav class="dock d-lg-none" aria-label="Быстрая навигация">
+  <a class="dock-item {{ 'active' if request.blueprint == 'dashboard' else '' }}" href="{{ url_for('dashboard.index') }}"><i class="bi bi-grid-1x2-fill"></i><span>Главная</span></a>
+  <a class="dock-item {{ 'active' if request.blueprint == 'transactions' else '' }}" href="{{ url_for('transactions.index') }}"><i class="bi bi-arrow-left-right"></i><span>Операции</span></a>
+  <a class="dock-add" href="{{ url_for('transactions.add') }}" aria-label="Добавить операцию" title="Добавить операцию"><i class="bi bi-plus-lg"></i></a>
+  <a class="dock-item {{ 'active' if request.blueprint == 'budgets' else '' }}" href="{{ url_for('budgets.index') }}"><i class="bi bi-piggy-bank-fill"></i><span>Бюджеты</span></a>
+  <button class="dock-item" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu" aria-controls="mobileMenu"><i class="bi bi-list"></i><span>Меню</span></button>
+</nav>
+{% endif %}
+
+{% block modals %}{% endblock %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

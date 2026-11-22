@@ -1,0 +1,21 @@
+{# Подменю админки. Активный раздел определяется по endpoint. #}
+{% set endpoint = request.endpoint or '' %}
+{% if endpoint in ('admin.users', 'admin.user_detail') %}{% set section = 'users' %}
+{% elif endpoint.startswith('admin.slogan') %}{% set section = 'slogans' %}
+{% elif endpoint == 'admin.content' %}{% set section = 'content' %}
+{% elif endpoint == 'admin.audit' %}{% set section = 'audit' %}
+{% else %}{% set section = 'index' %}{% endif %}
+{% set admin_tabs = [
+  ('admin.index', 'index', 'bi-speedometer2', 'Обзор'),
+  ('admin.users', 'users', 'bi-people', 'Пользователи'),
+  ('admin.slogans', 'slogans', 'bi-chat-quote', 'Лозунги'),
+  ('admin.content', 'content', 'bi-textarea-t', 'Тексты'),
+  ('admin.audit', 'audit', 'bi-journal-text', 'Журнал'),
+] %}
+<nav class="admin-tabs" aria-label="Разделы админки">
+  {% for tab_endpoint, key, icon, label in admin_tabs %}
+  <a class="admin-tab {{ 'active' if section == key else '' }}" href="{{ url_for(tab_endpoint) }}">
+    <i class="bi {{ icon }}"></i> <span>{{ label }}</span>
+  </a>
+  {% endfor %}
+</nav>

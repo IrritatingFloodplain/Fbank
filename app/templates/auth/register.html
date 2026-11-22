@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field, render_select with context %}
+{% block title %}Регистрация{% endblock %}
+{% block content %}
+<div class="auth-layout">
+  {% with title=site.register_title, accent=site.register_accent %}{% include "auth/_aside.html" %}{% endwith %}
+  <div class="auth-card">
+    <div class="card-body">
+      <h1 class="h3 mb-1">Создать аккаунт</h1>
+      <p class="text-muted mb-4">Это займёт меньше минуты</p>
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ render_field(form.username, autofocus=true, autocomplete='username', help='Латинские буквы, цифры и символы _ . -') }}
+        {{ render_field(form.email, placeholder='name@example.com', autocomplete='email') }}
+        {{ render_field(form.password, autocomplete='new-password', help='Не менее 8 символов, буквы и цифры') }}
+        {{ render_field(form.confirm, autocomplete='new-password') }}
+        {{ render_select(form.currency) }}
+        <button type="submit" class="btn btn-primary w-100 btn-lg mt-2">Зарегистрироваться <i class="bi bi-arrow-right"></i></button>
+      </form>
+      <p class="auth-switch mb-0">Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

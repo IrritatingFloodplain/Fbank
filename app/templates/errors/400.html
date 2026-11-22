@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Некорректный запрос{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">400</div>
+  <h1 class="h3">Некорректный запрос</h1>
+  <p class="text-muted">
+    {% if reason %}Не удалось проверить форму (возможно, истёк срок её действия). Обновите страницу и повторите попытку.{% else %}Сервер не смог обработать запрос.{% endif %}
+  </p>
+  <a class="btn btn-primary" href="{{ url_for('dashboard.index') }}">На главную</a>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Аналитика{% endblock %}
+
+{% macro comparison_card(title, item, good_when_up) %}
+<div class="stat-card stat-compact h-100">
+  <div class="stat-label">{{ title }}</div>
+  <div class="stat-value-sm">{{ item.current|money }}</div>
+  <div class="small text-muted">Предыдущий период: {{ item.previous|money }}</div>
+  {% if item.delta == 0 %}
+    <div class="small text-muted mt-1">Без изменений</div>
+  {% else %}
+    {% set is_good = (item.delta > 0) == good_when_up %}
+    <div class="small mt-1 fw-semibold {{ 'text-income' if is_good else 'text-expense' }}">
+      <i class="bi {{ 'bi-arrow-up-right' if item.delta > 0 else 'bi-arrow-down-right' }}"></i>
+      {{ '+' if item.delta > 0 else '−' }}{{ (item.delta|abs)|money }}{% if item.percent is not none %} ({{ '+' if item.delta > 0 else '−' }}{{ item.percent|abs }}%){% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Аналитика</h1>
+    <p class="text-muted mb-0">{{ report.start|date_ru }} — {{ report.end|date_ru }} · {{ report.days }} дн.</p>
+  </div>
+</div>
+
+<div class="card shadow-soft mb-3">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('analytics.index') }}" class="row g-2 align-items-end">
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="date_from">С даты</label>
+        <input type="date" class="form-control" id="date_from" name="date_from" value="{{ report.start.isoformat() }}">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="date_to">По дату</label>
+        <input type="date" class="form-control" id="date_to" name="date_to" value="{{ report.end.isoformat() }}">
+      </div>
+      <div class="col-12 col-md-2 d-grid">
+        <button type="submit" class="btn btn-primary">Показать</button>
+      </div>
+      <div class="col-12 col-md-4 d-flex flex-wrap gap-1 justify-content-md-end">
+        {% for p in presets %}
+        <a class="btn btn-sm btn-soft" href="{{ url_for('analytics.index', date_from=p.date_from.isoformat(), date_to=p.date_to.isoformat()) }}">{{ p.label }}</a>
+        {% endfor %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-6 col-xl-3">{{ comparison_card('Доходы', report.comparison.income, true) }}</div>
+  <div class="col-12 col-md-6 col-xl-3">{{ comparison_card('Расходы', report.comparison.expense, false) }}</div>
+  <div class="col-12 col-md-6 col-xl-3">{{ comparison_card('Баланс периода', report.comparison.balance, true) }}</div>
+  <div class="col-12 col-md-6 col-xl-3">
+    <div class="stat-card stat-compact h-100">
+      <div class="stat-label">Средний расход в день</div>
+      <div class="stat-value-sm text-expense">{{ report.avg_daily_expense|money }}</div>
+      <div class="small text-muted">Самая затратная категория:</div>
+      <div class="small fw-semibold">
+        {% if report.top_category %}{{ report.top_category.name }} — {{ report.top_category.cents|money }}{% else %}нет расходов{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<p class="text-muted small">Предыдущий период для сравнения: {{ report.prev_start|date_ru }} — {{ report.prev_end|date_ru }} (такой же длины).</p>
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-7">
+    <div class="card shadow-soft h-100"><div class="card-body">
+      <h2 class="h6 mb-3">Динамика по месяцам</h2>
+      <div class="chart-box"><canvas id="monthlyChart"></canvas></div>
+    </div></div>
+  </div>
+  <div class="col-12 col-xl-5">
+    <div class="card shadow-soft h-100"><div class="card-body">
+      <h2 class="h6 mb-3">Расходы по категориям</h2>
+      {% if report.chart_data['expense']['values'] %}
+        <div class="chart-box"><canvas id="expenseChart"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-pie-chart"></i><p>За период расходов нет</p></div>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Распределение расходов</h2>
+    {% if report.by_category %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Категория</th><th class="text-end">Сумма</th><th class="text-end">Доля</th><th class="d-none d-md-table-cell w-25"></th></tr></thead>
+        <tbody>
+        {% for item in report.by_category %}
+          <tr>
+            <td>{{ item.name }}</td>
+            <td class="text-end text-nowrap">{{ item.cents|money }}</td>
+            <td class="text-end">{{ item.share }}%</td>
+            <td class="d-none d-md-table-cell">
+              <div class="progress budget-progress"><div class="progress-bar bg-primary" data-width="{{ item.share }}"></div></div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty-state"><i class="bi bi-receipt"></i><p>За выбранный период расходов нет</p></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="application/json" id="chart-data">{{ report.chart_data|tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}

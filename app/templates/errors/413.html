@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Слишком большой запрос{% endblock %}
+{% block content %}
+<div class="error-page">
+  <div class="error-code">413</div>
+  <h1 class="h3">Слишком большой запрос</h1>
+  <p class="text-muted">Размер загружаемого файла или данных превышает 1 МБ. Для выписки банка разделите её на части по периодам.</p>
+  <a class="btn btn-primary" href="{{ url_for('transactions.import_upload') }}">К импорту</a>
+</div>
+{% endblock %}
