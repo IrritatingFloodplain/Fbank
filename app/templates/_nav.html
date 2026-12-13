@@ -1,0 +1,27 @@
+{% set nav_items = [
+  ('dashboard.index', 'bi-grid-1x2-fill', 'Главная', 'dashboard'),
+  ('accounts.index', 'bi-credit-card-2-front-fill', 'Счета', 'accounts'),
+  ('currency_converter.index', 'bi-currency-exchange', 'Конвертер валют', 'currency_converter'),
+  ('transactions.index', 'bi-arrow-left-right', 'Операции', 'transactions'),
+  ('categories.index', 'bi-tags-fill', 'Категории', 'categories'),
+  ('budgets.index', 'bi-piggy-bank-fill', 'Бюджеты', 'budgets'),
+  ('analytics.index', 'bi-graph-up-arrow', 'Аналитика', 'analytics'),
+  ('finance_plus.goals', 'bi-bullseye', 'Цели', 'finance_plus'),
+  ('finance_plus.recurring', 'bi-arrow-repeat', 'Регулярные платежи', 'finance_plus'),
+  ('finance_plus.calendar', 'bi-calendar3', 'Календарь', 'finance_plus'),
+  ('finance_plus.transfers', 'bi-arrow-left-right', 'Переводы', 'finance_plus'),
+  ('finance_plus.insights', 'bi-clipboard-data', 'Финансовый обзор', 'finance_plus'),
+  ('support.index', 'bi-life-preserver', 'Поддержка', 'support'),
+  ('settings.index', 'bi-gear-fill', 'Настройки', 'settings'),
+] %}
+{% if current_user.is_admin %}
+  {% set nav_items = nav_items + [('admin.index', 'bi-shield-lock-fill', 'Админка', 'admin')] %}
+{% endif %}
+<nav class="nav flex-column app-nav" aria-label="Основное меню">
+  {% for endpoint, icon, label, blueprint_name in nav_items %}
+  <a class="nav-link {{ 'active' if (request.endpoint == endpoint or (blueprint_name != 'finance_plus' and request.blueprint == blueprint_name)) else '' }}" href="{{ url_for(endpoint) }}" >
+    <i class="bi {{ icon }}"></i> <span>{{ label }}</span>
+    {% if endpoint == 'support.index' and support_badge %}<span class="nav-badge" aria-label="Непрочитанных обращений: {{ support_badge }}">{{ support_badge }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>

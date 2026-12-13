@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from "_macros.html" import amount_badge, csrf_field with context %}
+{% block title %}{{ user.username }} · Админка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('admin.users') }}" aria-label="Назад к пользователям" title="Назад"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">{{ user.username }}</h1>
+      <p class="text-muted mb-0">{{ user.email }}</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    {% if user.is_admin %}<span class="role-pill role-pill-admin">админ</span>{% endif %}
+    {% if user.is_helper %}<span class="role-pill role-pill-helper">помощник</span>{% endif %}
+    {% if user.is_blocked %}<span class="status-pill status-pill-danger">заблокирован</span>{% else %}<span class="status-pill status-pill-ok">активен</span>{% endif %}
+  </div>
+</div>
+
+{% include "admin/_tabs.html" %}
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-4">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Профиль</h2>
+        <dl class="admin-facts">
+          <div><dt>Имя</dt><dd>{{ user.username }}</dd></div>
+          <div><dt>E-mail</dt><dd class="text-break">{{ user.email }}</dd></div>
+          <div><dt>Валюта</dt><dd>{{ user.currency }}</dd></div>
+          <div><dt>Зарегистрирован</dt><dd>{{ user.created_at.strftime('%d.%m.%Y %H:%M') }}</dd></div>
+          <div><dt>Категорий</dt><dd>{{ categories_count }}</dd></div>
+          <div><dt>Бюджетов</dt><dd>{{ budgets_count }}</dd></div>
+          <div><dt>Обращений</dt><dd>{{ support_count }}</dd></div>
+        </dl>
+
+        {% if user.id == current_user.id %}
+          <p class="form-text mt-3 mb-0">Это ваш аккаунт: роль, блокировка и удаление недоступны.</p>
+        {% else %}
+          <div class="admin-actions">
+            <form method="post" action="{{ url_for('admin.toggle_role', user_id=user.id) }}">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-light btn-sm w-100" {{ 'disabled' if is_last_admin and user.is_admin else '' }}>
+                <i class="bi {{ 'bi-person-down' if user.is_admin else 'bi-person-up' }}"></i>
+                {{ 'Снять права администратора' if user.is_admin else 'Выдать права администратора' }}
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('admin.toggle_helper', user_id=user.id) }}">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-light btn-sm w-100">
+                <i class="bi bi-headset"></i>
+                {{ 'Снять права помощника' if user.is_helper else 'Выдать права помощника' }}
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('admin.toggle_block', user_id=user.id) }}">
+              {{ csrf_field() }}
+              <button type="submit" class="btn btn-light btn-sm w-100" {{ 'disabled' if is_last_admin and user.is_admin and not user.is_blocked else '' }}>
+                <i class="bi {{ 'bi-arrow-counterclockwise' if user.is_blocked else 'bi-slash-circle' }}"></i>
+                {{ 'Разблокировать аккаунт' if user.is_blocked else 'Заблокировать аккаунт' }}
+              </button>
+            </form>
+            <button type="button" class="btn btn-ghost btn-ghost-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#adminDeleteModal">
+              <i class="bi bi-trash"></i> Удалить аккаунт
+            </button>
+          </div>
+          {% if is_last_admin and user.is_admin %}<p class="form-text mt-2 mb-0">Последнего администратора нельзя понизить или заблокировать.</p>{% endif %}
+          <p class="form-text mt-2 mb-0">Помощник видит обращения пользователей в разделе «Поддержка» и отвечает в чате горячей линии.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-8">
+    <div class="row g-3">
+      <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Операции</div><div class="stat-value-sm">{{ tx_count }}</div></div></div>
+      <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Доходы</div><div class="stat-value-sm text-income">{{ income_cents|money }}</div></div></div>
+      <div class="col-12 col-md-4"><div class="stat-card stat-compact"><div class="stat-label">Расходы</div><div class="stat-value-sm text-expense">{{ expense_cents|money }}</div></div></div>
+
+      <div class="col-12">
+        <div class="card shadow-soft">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h2 class="h6 mb-0">Итог</h2>
+              <span class="stat-value-sm {{ 'text-income' if balance_cents >= 0 else 'text-expense' }}">{{ balance_cents|money }}</span>
+            </div>
+            <p class="text-muted small mb-0">Суммы в валюте пользователя ({{ user.currency }}), без пересчёта между аккаунтами.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="card shadow-soft">
+          <div class="card-body">
+            <h2 class="h6 mb-3">Последние операции</h2>
+            {% if recent %}
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Дата</th><th>Категория</th><th class="text-end">Сумма</th></tr></thead>
+                <tbody>
+                {% for tx in recent %}
+                  <tr>
+                    <td class="text-nowrap">{{ tx.date|date_ru }}</td>
+                    <td>{{ tx.category.name }}{% if tx.comment %}<div class="small text-muted text-truncate-cell">{{ tx.comment }}</div>{% endif %}</td>
+                    <td class="text-end text-nowrap">{{ amount_badge(tx) }}</td>
+                  </tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Операций нет.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12">
+        <div class="card shadow-soft">
+          <div class="card-body">
+            <h2 class="h6 mb-3">Действия администраторов</h2>
+            {% if logs %}
+            <ul class="admin-feed">
+              {% for log in logs %}
+              <li>
+                <div class="admin-feed-action">{{ action_labels.get(log.action, log.action) }}</div>
+                <div class="small text-muted">{{ log.actor.username if log.actor else 'аккаунт удалён' }} · {{ log.created_at.strftime('%d.%m.%Y %H:%M') }}{% if log.detail %} · {{ log.detail }}{% endif %}</div>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">С этим аккаунтом ещё ничего не делали.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+{% if user.id != current_user.id %}
+<div class="modal fade" id="adminDeleteModal" tabindex="-1" aria-labelledby="adminDeleteTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('admin.delete_user', user_id=user.id) }}">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title" id="adminDeleteTitle">Удалить аккаунт?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Аккаунт «<span class="fw-semibold">{{ user.username }}</span>» будет удалён без возможности восстановления.</p>
+          <p class="text-muted small mb-0">Вместе с ним удалятся {{ tx_count }} операций, {{ budgets_count }} бюджетов и {{ categories_count }} категорий.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

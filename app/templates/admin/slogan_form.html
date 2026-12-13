@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_errors with context %}
+{% block title %}Лозунг · Админка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('admin.slogans') }}" aria-label="Назад к лозунгам" title="Назад"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">Лозунг</h1>
+      <p class="text-muted mb-0">Измените текст или подпись</p>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="mb-3">
+        {{ form.text.label(class_='form-label') }}
+        {{ form.text(class_='form-control is-invalid' if form.text.errors else 'form-control', rows=3, maxlength=200) }}
+        <div class="form-text">До 200 символов.</div>
+        {{ field_errors(form.text) }}
+      </div>
+      <div class="mb-3">
+        {{ form.author.label(class_='form-label') }}
+        {{ form.author(class_='form-control is-invalid' if form.author.errors else 'form-control', maxlength=80) }}
+        <div class="form-text">Необязательно. Пусто — лозунг без подписи.</div>
+        {{ field_errors(form.author) }}
+      </div>
+      <div class="form-actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.slogans') }}">Отмена</a>
+        <div class="form-actions-main">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_errors with context %}
+{% block title %}Импорт операций{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('transactions.index') }}" aria-label="К списку"><i class="bi bi-arrow-left"></i></a>
+    <div>
+        <h1 class="h3 mb-1">Импорт истории из другого банка</h1>
+        <p class="text-muted mb-0">Загрузите выписку в формате CSV — перед сохранением вы увидите предпросмотр</p>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-7">
+    <div class="card shadow-soft"><div class="card-body p-4">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.file.label(class_='form-label') }}
+          {{ form.file(class_='form-control is-invalid' if form.file.errors else 'form-control', accept='.csv,.tsv,.txt,text/csv') }}
+          {{ field_errors(form.file) }}
+          <div class="form-text">До 900 КБ и 5000 строк. Кодировка и разделитель определяются автоматически.</div>
+        </div>
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="{{ url_for('transactions.index') }}">Отмена</a>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Загрузить и проверить</button>
+        </div>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-soft h-100"><div class="card-body p-4">
+      <h2 class="h6 mb-3">Как это работает</h2>
+      <ol class="ps-3 mb-3 small">
+        <li class="mb-2">В интернет-банке или приложении выгрузите выписку в <strong>CSV</strong> (Excel-файлы .xlsx сначала сохраните как CSV).</li>
+        <li class="mb-2">Программа сама найдёт колонки даты, суммы и описания. Если ошиблась — выберите колонки вручную.</li>
+        <li class="mb-2">Повторная загрузка той же выписки безопасна: уже существующие операции пропускаются как дубликаты.</li>
+        <li>Суммы переносятся <strong>как есть</strong>, без пересчёта по курсу, — в вашей валюте ({{ currency_code }}).</li>
+      </ol>
+      <p class="text-muted small mb-0">Подходят выписки с колонками на русском, английском, французском или немецком языке: одна колонка суммы со знаком либо две колонки «списание / зачисление».</p>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field, render_select, csrf_field with context %}
+{% block title %}Категории{% endblock %}
+
+{% macro category_list(items, title, kind) %}
+<div class="card shadow-soft h-100">
+  <div class="card-body">
+    <h2 class="h6 mb-3">
+      <span class="kind-pill kind-{{ kind }}">{{ title }}</span>
+      <span class="text-muted small ms-1">{{ items|length }}</span>
+    </h2>
+    <ul class="list-group list-group-flush">
+      {% for c in items %}
+      <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+        <div class="text-truncate me-2">
+          <span class="fw-semibold">{{ c.name }}</span>
+          {% if c.is_default %}<span class="badge text-bg-light border ms-1">стандартная</span>{% endif %}
+          <div class="small text-muted">Операций: {{ counts.get(c.id, 0) }}</div>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-light btn-icon" href="{{ url_for('categories.edit', category_id=c.id) }}" title="Переименовать" aria-label="Переименовать"><i class="bi bi-pencil"></i></a>
+          {% if not c.is_default %}
+          <button type="button" class="btn btn-light btn-icon btn-icon-danger" data-bs-toggle="modal" data-bs-target="#deleteCategoryModal"
+                  data-action="{{ url_for('categories.delete', category_id=c.id) }}"
+                  data-name="{{ c.name }}"
+                  data-count="{{ counts.get(c.id, 0) }}"
+                  data-kind="{{ c.kind }}"
+                  data-id="{{ c.id }}"
+                  title="Удалить" aria-label="Удалить"><i class="bi bi-trash"></i></button>
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Категории</h1>
+    <p class="text-muted mb-0">Стандартные категории можно переименовать, свои — переименовать и удалить</p>
+  </div>
+</div>
+
+<div class="card shadow-soft mb-3">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Новая категория</h2>
+    <form method="post" action="{{ url_for('categories.create') }}" class="row g-2 align-items-start" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="col-12 col-md-6">
+        {{ form.name(class_='form-control is-invalid' if form.name.errors else 'form-control', placeholder='Название категории', maxlength=40, **{'aria-label': 'Название категории'}) }}
+        {% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        {{ form.kind(class_='form-select', **{'aria-label': 'Тип категории'}) }}
+        {% for error in form.kind.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3 d-grid">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Добавить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">{{ category_list(expense_categories, 'Расходы', 'expense') }}</div>
+  <div class="col-12 col-lg-6">{{ category_list(income_categories, 'Доходы', 'income') }}</div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="deleteCategoryModal" tabindex="-1" aria-labelledby="deleteCategoryTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="deleteCategoryForm" action="">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteCategoryTitle">Удалить категорию?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p>Категория «<span id="deleteCategoryName" class="fw-semibold"></span>» будет удалена вместе с её бюджетами.</p>
+          <div id="reassignBlock" class="d-none">
+            <div class="alert alert-warning py-2">В категории есть операции: <strong id="deleteCategoryCount"></strong>. Чтобы не потерять их, перенесите в другую категорию.</div>
+            <label class="form-label" for="reassignSelect">Перенести операции в категорию</label>
+            <select class="form-select" name="reassign_to" id="reassignSelect">
+              <option value="">— выберите категорию —</option>
+              {% for c in expense_categories %}<option value="{{ c.id }}" data-kind="expense">{{ c.name }}</option>{% endfor %}
+              {% for c in income_categories %}<option value="{{ c.id }}" data-kind="income">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

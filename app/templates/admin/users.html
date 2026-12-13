@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_pagination, csrf_field with context %}
+{% block title %}Пользователи · Админка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Пользователи</h1>
+    <p class="text-muted mb-0">Всего {{ users_total }} · администраторов {{ admins_total }} · помощников {{ helpers_total }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-light" href="{{ url_for('admin.index') }}"><i class="bi bi-arrow-left"></i> Обзор</a>
+  </div>
+</div>
+
+{% include "admin/_tabs.html" %}
+
+<div class="card shadow-soft mb-3">
+  <div class="card-body">
+    <form method="get" action="{{ url_for('admin.users') }}" class="row g-2 align-items-end">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="q">Поиск</label>
+        <input type="search" class="form-control" id="q" name="q" value="{{ filters.q }}" placeholder="Имя пользователя или e-mail" maxlength="80">
+      </div>
+      <div class="col-8 col-md-3">
+        <label class="form-label" for="role">Показать</label>
+        <select class="form-select" id="role" name="role">
+          <option value="" {{ 'selected' if not filters.role else '' }}>Все аккаунты</option>
+          <option value="admin" {{ 'selected' if filters.role == 'admin' else '' }}>Администраторы</option>
+          <option value="helper" {{ 'selected' if filters.role == 'helper' else '' }}>Помощники поддержки</option>
+          <option value="user" {{ 'selected' if filters.role == 'user' else '' }}>Обычные пользователи</option>
+          <option value="blocked" {{ 'selected' if filters.role == 'blocked' else '' }}>Заблокированные</option>
+        </select>
+      </div>
+      <div class="col-4 col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">Найти</button>
+        <a class="btn btn-light btn-icon" href="{{ url_for('admin.users') }}" title="Сбросить" aria-label="Сбросить"><i class="bi bi-x-lg"></i></a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    {% if pagination.items %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Пользователь</th>
+            <th>Роль</th>
+            <th class="d-none d-md-table-cell">Статус</th>
+            <th class="text-end">Операций</th>
+            <th class="d-none d-lg-table-cell">Регистрация</th>
+            <th class="text-end">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for user in pagination.items %}
+          <tr>
+            <td>
+              <div class="user-cell">
+                <span class="avatar avatar-sm">{{ user.username[:1]|upper }}</span>
+                <span class="text-truncate">
+                  <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ user.username }}</a>
+                  {% if user.id == current_user.id %}<span class="status-pill status-pill-muted" title="Это ваш аккаунт">вы</span>{% endif %}
+                  <span class="small text-muted d-block text-truncate">{{ user.email }}</span>
+                </span>
+              </div>
+            </td>
+            <td>
+              {% if user.is_admin %}<span class="role-pill role-pill-admin">админ</span>{% endif %}
+              {% if user.is_helper %}<span class="role-pill role-pill-helper">помощник</span>{% endif %}
+              {% if not user.is_admin and not user.is_helper %}<span class="role-pill">пользователь</span>{% endif %}
+            </td>
+            <td class="d-none d-md-table-cell">
+              {% if user.is_blocked %}
+                <span class="status-pill status-pill-danger">заблокирован</span>
+              {% else %}
+                <span class="status-pill status-pill-ok">активен</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">{{ tx_counts.get(user.id, 0) }}</td>
+            <td class="d-none d-lg-table-cell text-nowrap">{{ user.created_at|date_ru }}</td>
+            <td class="text-end">
+              <div class="row-actions">
+                <a class="btn btn-light btn-icon" href="{{ url_for('admin.user_detail', user_id=user.id) }}" title="Открыть профиль" aria-label="Открыть профиль"><i class="bi bi-person-lines-fill"></i></a>
+                {% if user.id != current_user.id %}
+                <button type="submit" form="role-{{ user.id }}" class="btn btn-light btn-icon" title="{{ 'Снять права администратора' if user.is_admin else 'Выдать права администратора' }}" aria-label="{{ 'Снять права администратора' if user.is_admin else 'Выдать права администратора' }}">
+                  <i class="bi {{ 'bi-person-down' if user.is_admin else 'bi-person-up' }}"></i>
+                </button>
+                <button type="submit" form="helper-{{ user.id }}" class="btn btn-light btn-icon" title="{{ 'Снять права помощника' if user.is_helper else 'Выдать права помощника' }}" aria-label="{{ 'Снять права помощника' if user.is_helper else 'Выдать права помощника' }}">
+                  <i class="bi bi-headset"></i>
+                </button>
+                <button type="submit" form="block-{{ user.id }}" class="btn btn-light btn-icon {{ 'btn-icon-danger' if not user.is_blocked else '' }}" title="{{ 'Разблокировать' if user.is_blocked else 'Заблокировать' }}" aria-label="{{ 'Разблокировать' if user.is_blocked else 'Заблокировать' }}">
+                  <i class="bi {{ 'bi-arrow-counterclockwise' if user.is_blocked else 'bi-slash-circle' }}"></i>
+                </button>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mt-3">{{ render_pagination(pagination, 'admin.users', filters) }}</div>
+    {% else %}
+    <div class="empty-state"><i class="bi bi-people"></i><p>Никого не нашли — измените запрос</p></div>
+    {% endif %}
+  </div>
+</div>
+
+{# Формы действий: кнопки в таблице ссылаются на них по атрибуту form. #}
+{% for user in pagination.items if user.id != current_user.id %}
+<form method="post" action="{{ url_for('admin.toggle_role', user_id=user.id) }}" id="role-{{ user.id }}" class="d-none">
+  {{ csrf_field() }}<input type="hidden" name="next" value="{{ request.full_path }}">
+</form>
+<form method="post" action="{{ url_for('admin.toggle_block', user_id=user.id) }}" id="block-{{ user.id }}" class="d-none">
+  {{ csrf_field() }}<input type="hidden" name="next" value="{{ request.full_path }}">
+</form>
+<form method="post" action="{{ url_for('admin.toggle_helper', user_id=user.id) }}" id="helper-{{ user.id }}" class="d-none">
+  {{ csrf_field() }}<input type="hidden" name="next" value="{{ request.full_path }}">
+</form>
+{% endfor %}
+{% endblock %}

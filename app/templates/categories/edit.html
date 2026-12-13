@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field with context %}
+{% block title %}Переименование категории{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('categories.index') }}" aria-label="К списку"><i class="bi bi-arrow-left"></i></a>
+    <div>
+        <h1 class="h3 mb-1">Переименование категории</h1>
+        <p class="text-muted mb-0">{{ KIND_LABELS[category.kind] }} · {{ 'стандартная категория' if category.is_default else 'ваша категория' }}</p>
+    </div>
+  </div>
+</div>
+<div class="row">
+  <div class="col-12 col-lg-8 col-xl-6">
+    <div class="card shadow-soft">
+      <div class="card-body p-4">
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+          {{ render_field(form.name, autofocus=true, autocomplete='off') }}
+          <div class="form-actions">
+            <a class="btn btn-ghost" href="{{ url_for('categories.index') }}">Отмена</a>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

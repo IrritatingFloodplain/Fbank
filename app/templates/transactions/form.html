@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field, field_errors with context %}
+{% block title %}{{ 'Новая операция' if mode == 'add' else 'Редактирование операции' }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('transactions.index') }}" aria-label="К списку операций"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">{{ 'Новая операция' if mode == 'add' else 'Редактирование операции' }}</h1>
+      <p class="text-muted mb-0">Укажите тип, сумму, категорию и дату</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col-12 col-lg-8 col-xl-6">
+    <div class="card shadow-soft">
+      <div class="card-body p-4">
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+
+          <div class="mb-3">
+            <label class="form-label d-block">Тип операции</label>
+            <div class="segmented segmented-block" role="radiogroup" aria-label="Тип операции">
+              {% for value, label in form.kind.choices %}
+                <input type="radio" class="btn-check" name="kind" id="kind-{{ value }}" value="{{ value }}" autocomplete="off" {{ 'checked' if form.kind.data == value else '' }}>
+                <label class="segmented-item {{ 'segmented-income' if value == 'income' else 'segmented-expense' }}" for="kind-{{ value }}"><i class="bi {{ 'bi-arrow-down-left' if value == 'income' else 'bi-arrow-up-right' }}"></i> {{ label }}</label>
+              {% endfor %}
+            </div>
+            {{ field_errors(form.kind) }}
+          </div>
+
+          {{ render_field(form.amount, placeholder='0,00', autofocus=(mode == 'add'), autocomplete='off', help='Например: 12,50. Сумма должна быть больше нуля.') }}
+
+          <div class="mb-3">
+            <label class="form-label" for="category_id">Категория</label>
+            <select name="category_id" id="category_id" class="form-select {{ 'is-invalid' if form.category_id.errors else '' }}" data-category-select>
+              <option value="">— выберите категорию —</option>
+              {% for c in form.categories %}
+                <option value="{{ c.id }}" data-kind="{{ c.kind }}" {{ 'selected' if form.category_id.data == c.id else '' }}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+            {{ field_errors(form.category_id) }}
+            <div class="form-text">Нет подходящей категории? <a href="{{ url_for('categories.index') }}">Создайте свою</a>.</div>
+          </div>
+
+          {{ render_field(form.date) }}
+
+          <div class="mb-3">
+            {{ form.comment.label(class_='form-label') }}
+            {{ form.comment(class_='form-control is-invalid' if form.comment.errors else 'form-control', rows=3, maxlength=255, placeholder='Необязательно') }}
+            {{ field_errors(form.comment) }}
+          </div>
+
+          <div class="form-actions">
+            <a class="btn btn-ghost" href="{{ url_for('transactions.index') }}">Отмена</a>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

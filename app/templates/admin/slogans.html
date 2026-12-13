@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, field_errors with context %}
+{% block title %}Лозунги · Админка{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Лозунги</h1>
+    <p class="text-muted mb-0">Фраза дня на главной странице · включено {{ active_count }} из {{ slogans|length }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-light" href="{{ url_for('admin.index') }}"><i class="bi bi-arrow-left"></i> Обзор</a>
+  </div>
+</div>
+
+{% include "admin/_tabs.html" %}
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-xl-7">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Новый лозунг</h2>
+        <form method="post" action="{{ url_for('admin.slogan_create') }}" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.text.label(class_='form-label') }}
+            {{ form.text(class_='form-control is-invalid' if form.text.errors else 'form-control', rows=3, maxlength=200, placeholder='Короткая фраза о деньгах и порядке') }}
+            <div class="form-text">До 200 символов. Один лозунг на день, по кругу.</div>
+            {{ field_errors(form.text) }}
+          </div>
+          <div class="mb-3">
+            {{ form.author.label(class_='form-label') }}
+            {{ form.author(class_='form-control is-invalid' if form.author.errors else 'form-control', maxlength=80, placeholder='Например: Правило дома') }}
+            {{ field_errors(form.author) }}
+          </div>
+          <div class="form-actions mt-0">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Добавить лозунг</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-5">
+    <div class="card shadow-soft h-100">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Сегодня на главной</h2>
+        {% if slogan_today %}
+        <blockquote class="motto-text mb-2">{{ slogan_today.text }}</blockquote>
+        <div class="small text-muted">{% if slogan_today.author %}— {{ slogan_today.author }}<br>{% endif %}Выбирается автоматически из включённых.</div>
+        {% else %}
+        <p class="text-muted mb-0">Все лозунги выключены — на главной блок не показывается.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <h2 class="h6 mb-3">Все лозунги</h2>
+    {% if slogans %}
+    <ul class="admin-slogans">
+      {% for item in slogans %}
+      <li class="{{ 'is-off' if not item.is_active else '' }}">
+        <div class="admin-slogan-body">
+          <div class="admin-slogan-text">{{ item.text }}</div>
+          <div class="small text-muted">
+            {% if item.author %}{{ item.author }} · {% endif %}
+            {% if item.is_active %}включён{% else %}выключен{% endif %}
+          </div>
+        </div>
+        <div class="row-actions">
+          <a class="btn btn-light btn-icon" href="{{ url_for('admin.slogan_edit', slogan_id=item.id) }}" title="Изменить" aria-label="Изменить"><i class="bi bi-pencil"></i></a>
+          <button type="submit" form="slogan-toggle-{{ item.id }}" class="btn btn-light btn-icon" title="{{ 'Выключить' if item.is_active else 'Включить' }}" aria-label="{{ 'Выключить' if item.is_active else 'Включить' }}">
+            <i class="bi {{ 'bi-pause' if item.is_active else 'bi-play' }}"></i>
+          </button>
+          <button type="button" class="btn btn-light btn-icon btn-icon-danger" data-bs-toggle="modal" data-bs-target="#adminSloganDeleteModal"
+                  data-action="{{ url_for('admin.slogan_delete', slogan_id=item.id) }}"
+                  data-text="{{ item.text }}"
+                  title="Удалить" aria-label="Удалить"><i class="bi bi-trash"></i></button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state"><i class="bi bi-chat-quote"></i><p>Лозунгов пока нет — добавьте первый</p></div>
+    {% endif %}
+  </div>
+</div>
+
+{% for item in slogans %}
+<form method="post" action="{{ url_for('admin.slogan_toggle', slogan_id=item.id) }}" id="slogan-toggle-{{ item.id }}" class="d-none">
+  {{ csrf_field() }}<input type="hidden" name="next" value="{{ url_for('admin.slogans') }}">
+</form>
+{% endfor %}
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="adminSloganDeleteModal" tabindex="-1" aria-labelledby="adminSloganDeleteTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="adminSloganDeleteForm" action="">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title" id="adminSloganDeleteTitle">Удалить лозунг?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Лозунг «<span class="fw-semibold" id="adminSloganDeleteText"></span>» будет удалён.</p>
+          <p class="text-muted small mb-0">Его можно просто выключить, если хотите сохранить.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

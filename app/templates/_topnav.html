@@ -1,0 +1,20 @@
+{# Таблетка основных разделов сверху (компьютер). Полный список — в левом меню. #}
+{% set tabs = [
+  ('dashboard.index', 'bi-grid-1x2-fill', 'Главная', 'dashboard'),
+  ('transactions.index', 'bi-arrow-left-right', 'Операции', 'transactions'),
+  ('budgets.index', 'bi-piggy-bank-fill', 'Бюджеты', 'budgets'),
+  ('analytics.index', 'bi-graph-up-arrow', 'Аналитика', 'analytics'),
+  ('support.index', 'bi-chat-dots-fill', 'Поддержка', 'support'),
+] %}
+<nav class="topnav d-none d-lg-flex" aria-label="Разделы">
+  {% for endpoint, icon, label, blueprint_name in tabs %}
+  <a class="topnav-link {{ 'active' if request.blueprint == blueprint_name else '' }}" href="{{ url_for(endpoint) }}">
+    <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+    {% if endpoint == 'support.index' and support_badge %}<span class="topnav-badge" aria-label="Новых обращений: {{ support_badge }}">{{ support_badge }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  <div class="topnav-tools">
+    <a class="btn btn-icon" href="{{ url_for('settings.index') }}" aria-label="Настройки" title="Настройки"><i class="bi bi-gear-fill"></i></a>
+    <a class="btn btn-icon btn-primary" href="{{ url_for('transactions.add') }}" aria-label="Новая операция" title="Новая операция"><i class="bi bi-plus-lg"></i></a>
+  </div>
+</nav>

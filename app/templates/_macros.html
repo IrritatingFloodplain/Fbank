@@ -1,0 +1,129 @@
+{# Общие макросы форм и элементов интерфейса #}
+
+{% macro field_errors(field) %}
+  {% for error in field.errors %}
+    <div class="invalid-feedback d-block">{{ error }}</div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro render_field(field, placeholder='', autofocus=false, autocomplete='', help='') %}
+  {% set attrs = {'class_': 'form-control is-invalid' if field.errors else 'form-control'} %}
+  {% if placeholder %}{% set _ = attrs.update({'placeholder': placeholder}) %}{% endif %}
+  {% if autofocus %}{% set _ = attrs.update({'autofocus': true}) %}{% endif %}
+  {% if autocomplete %}{% set _ = attrs.update({'autocomplete': autocomplete}) %}{% endif %}
+  <div class="mb-3">
+    {{ field.label(class_='form-label') }}
+    {{ field(**attrs) }}
+    {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+    {{ field_errors(field) }}
+  </div>
+{% endmacro %}
+
+{% macro render_select(field) %}
+  <div class="mb-3">
+    {{ field.label(class_='form-label') }}
+    {{ field(class_='form-select is-invalid' if field.errors else 'form-select') }}
+    {{ field_errors(field) }}
+  </div>
+{% endmacro %}
+
+{# Скрытое поле CSRF для обычных (не WTForms) форм #}
+{% macro csrf_field() %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% endmacro %}
+
+{# Сумма операции: зелёная для дохода, красная для расхода #}
+{% macro amount_badge(tx) %}
+  {% if tx.kind == 'income' %}
+    <span class="amount amount-income">+{{ tx.amount_cents|money }}</span>
+  {% else %}
+    <span class="amount amount-expense">−{{ tx.amount_cents|money }}</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro kind_pill(kind) %}
+  <span class="kind-pill kind-{{ kind }}">{{ KIND_LABELS.get(kind, kind) }}</span>
+{% endmacro %}
+
+{# Переключатель месяца со стрелками. endpoint — страница, на которую ведут ссылки #}
+{% macro month_switcher(endpoint, month_value, prev_value, next_value, title) %}
+  <form method="get" action="{{ url_for(endpoint) }}" class="month-switcher">
+    <a class="btn btn-light btn-icon" href="{{ url_for(endpoint, month=prev_value) }}" aria-label="Предыдущий месяц"><i class="bi bi-chevron-left"></i></a>
+    <input type="month" name="month" value="{{ month_value }}" class="form-control" aria-label="{{ title }}" min="2000-01" max="2100-12" data-autosubmit>
+    <a class="btn btn-light btn-icon" href="{{ url_for(endpoint, month=next_value) }}" aria-label="Следующий месяц"><i class="bi bi-chevron-right"></i></a>
+    <button type="submit" class="btn btn-soft btn-sm">Показать</button>
+  </form>
+{% endmacro %}
+
+{# Полоса прогресса бюджета: ширина задаётся из data-width скриптом main.js (CSP без inline-стилей) #}
+{% macro budget_bar(status) %}
+  <div class="progress budget-progress" role="progressbar" aria-valuenow="{{ status.percent }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar {{ 'bg-danger' if status.state == 'over' else ('bg-warning' if status.state == 'warning' else 'bg-primary') }}" data-width="{{ status.bar_width }}"></div>
+  </div>
+{% endmacro %}
+
+{% macro budget_message(status) %}
+  {% if status.state == 'over' %}
+    <span class="text-danger fw-semibold"><i class="bi bi-exclamation-octagon-fill"></i> Бюджет превышен на {{ status.over_by|money }}</span>
+  {% elif status.state == 'warning' %}
+    <span class="text-warning-emphasis fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> Использовано {{ status.percent }}% — бюджет почти исчерпан</span>
+  {% else %}
+    <span class="text-muted">Использовано {{ status.percent }}%</span>
+  {% endif %}
+{% endmacro %}
+
+{# Пагинация. endpoint и словарь параметров формирует вызывающий шаблон #}
+{% macro render_pagination(pager, endpoint, filters) %}
+  {% if pager.pages > 1 %}
+  <nav aria-label="Страницы">
+    <ul class="pagination justify-content-center mb-0">
+      <li class="page-item {{ 'disabled' if not pager.has_prev else '' }}">
+        <a class="page-link" href="{{ url_for(endpoint, **filters.query_args(page=pager.prev_num)) if pager.has_prev else '#' }}">‹</a>
+      </li>
+      {% for number in pager.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+        {% if number %}
+          <li class="page-item {{ 'active' if number == pager.page else '' }}">
+            <a class="page-link" href="{{ url_for(endpoint, **filters.query_args(page=number)) }}">{{ number }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not pager.has_next else '' }}">
+        <a class="page-link" href="{{ url_for(endpoint, **filters.query_args(page=pager.next_num)) if pager.has_next else '#' }}">›</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+{% endmacro %}
+
+
+{# Банковская карта. На главной это кнопка (открывает панель функций), в редакторе — статичная картинка для предпросмотра.
+   Цвета стиля берутся из theme.css по атрибуту data-card-style, узор — по data-pattern,
+   разновидность карты — по data-card-type. #}
+{% macro bank_card(card, balance, preview=false) %}
+{% set tag = 'div' if preview else 'button' %}
+<{{ tag }} class="bank-card" data-card-style="{{ card.style }}" data-card-type="{{ card.card_type }}" data-pattern="{{ card.pattern }}"
+  {% if preview %}id="card-preview" role="img" aria-label="Предпросмотр карты" data-balance="{{ balance }}"
+  {% else %}id="bank-card" type="button" aria-haspopup="dialog" aria-controls="card-sheet" aria-expanded="false"{% endif %}>
+  <span class="bank-card-art" aria-hidden="true"></span>
+  <span class="bank-card-inner">
+    <span class="bank-card-row">
+      <span class="bank-card-brand" data-card="brand">{{ card.brand }}</span>
+      <span class="bank-card-meta">
+        <span class="bank-card-type" data-card="type">{{ card.type_tag }}</span>
+        <i class="bi bi-wifi bank-card-nfc" aria-hidden="true"></i>
+      </span>
+    </span>
+    <span class="bank-card-chip" data-card="chip" aria-hidden="true" {{ 'hidden' if not card.show_chip }}></span>
+    <span class="bank-card-middle">
+      <span class="bank-card-label" data-card="caption">{{ card.caption }}</span>
+      <span class="bank-card-balance" data-card="balance">{{ '•••••' if card.hide_balance else balance }}</span>
+    </span>
+    <span class="bank-card-row">
+      <span class="bank-card-holder" data-card="holder">{{ card.holder_text }}</span>
+      <span class="bank-card-number" data-card="number" {{ 'hidden' if not card.number_text }}>{{ card.number_text }}</span>
+    </span>
+  </span>
+</{{ tag }}>
+{% endmacro %}

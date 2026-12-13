@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field with context %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<div class="auth-layout">
+  {% with title=site.login_title, accent=site.login_accent %}{% include "auth/_aside.html" %}{% endwith %}
+  <div class="auth-card">
+    <div class="card-body">
+      <h1 class="h3 mb-1">С возвращением</h1>
+      <p class="text-muted mb-4">Войдите, чтобы продолжить учёт</p>
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}
+        {{ render_field(form.login, placeholder='Имя пользователя или e-mail', autofocus=true, autocomplete='username') }}
+        {{ render_field(form.password, autocomplete='current-password') }}
+        <div class="form-check mb-4">
+          {{ form.remember(class_='form-check-input') }}
+          {{ form.remember.label(class_='form-check-label') }}
+        </div>
+        <button type="submit" class="btn btn-primary w-100 btn-lg">Войти <i class="bi bi-arrow-right"></i></button>
+      </form>
+      <p class="auth-switch mb-0">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

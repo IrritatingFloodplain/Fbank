@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Счета и карты{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="h3 mb-1">Счета и карты</h1>
+    <p class="text-muted mb-0">Карты, счета, вклады, кредиты и ипотека в одном месте</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{{ url_for('accounts.new') }}"><i class="bi bi-plus-lg"></i> Добавить продукт</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Активы</div>
+      <div class="stat-value-sm text-income">{{ summary.assets|money }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Обязательства</div>
+      <div class="stat-value-sm text-expense">{{ summary.debts|money }}</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="stat-card stat-compact">
+      <div class="stat-label">Чистый капитал</div>
+      <div class="stat-value-sm {{ 'text-income' if summary.net >= 0 else 'text-expense' }}">{{ summary.net|money }}</div>
+    </div>
+  </div>
+</div>
+
+<section class="card shadow-soft mb-4" aria-label="Мои продукты">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
+      <div>
+        <h2 class="h6 mb-1">Мои продукты</h2>
+        <p class="text-muted small mb-0">Основной продукт показывается в окне карты на главной</p>
+      </div>
+      <span class="account-count">{{ summary.count }} {{ summary.count_word }}</span>
+    </div>
+
+    {% if accounts %}
+    <div class="account-grid">
+      {% for item in accounts %}
+      <article class="account-card {{ 'is-primary' if item.is_primary }}" data-account-kind="{{ item.kind }}">
+        <div class="account-top">
+          <span class="account-icon"><i class="bi {{ item.icon }}" aria-hidden="true"></i></span>
+          <span class="account-kind-label">{{ item.kind_label }}</span>
+          {% if item.is_primary %}<span class="account-primary">Основной</span>{% endif %}
+        </div>
+        <h3 class="account-title">{{ item.title }}</h3>
+        {% if item.institution %}<p class="account-institution">{{ item.institution }}</p>{% endif %}
+        <div class="account-amount {{ 'text-expense' if item.is_liability else 'text-income' }}">{{ item.balance_cents|money }}</div>
+        <div class="account-meta">
+          <span>{{ item.balance_label }}</span>
+          {% if item.rate is not none %}<span>{{ item.rate_text }} %</span>{% endif %}
+          {% if item.limit_cents %}<span>Лимит {{ item.limit_cents|money }}</span>{% endif %}
+        </div>
+        <div class="account-actions row-actions">
+          <a class="btn btn-light btn-icon" href="{{ url_for('accounts.edit', account_id=item.id) }}" title="Изменить" aria-label="Изменить"><i class="bi bi-pencil"></i></a>
+          {% if not item.is_primary %}
+          <form method="post" action="{{ url_for('accounts.make_primary', account_id=item.id) }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-light btn-icon" title="Сделать основным" aria-label="Сделать основным"><i class="bi bi-star"></i></button>
+          </form>
+          {% endif %}
+          <button type="button" class="btn btn-light btn-icon btn-icon-danger" data-bs-toggle="modal" data-bs-target="#deleteAccountModal"
+                  data-action="{{ url_for('accounts.delete', account_id=item.id) }}"
+                  data-name="{{ item.title }} · {{ item.kind_label }}"
+                  title="Удалить" aria-label="Удалить"><i class="bi bi-trash"></i></button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="bi bi-wallet2"></i>
+      <p>Пока нет ни одного счёта или карты</p>
+      <a class="btn btn-primary" href="{{ url_for('accounts.new') }}">Добавить первый продукт</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card shadow-soft" aria-label="Открыть новый продукт">
+  <div class="card-body">
+    <h2 class="h6 mb-1">Открыть новый продукт</h2>
+    <p class="text-muted small mb-3">Выберите, что хотите добавить — данные можно изменить позже</p>
+    <div class="account-kind-grid">
+      {% for key, meta in kinds.items() %}
+      <a class="account-kind" href="{{ url_for('accounts.new', kind=key) }}" data-account-kind="{{ key }}">
+        <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+        <span class="account-kind-name">{{ meta.label }}</span>
+        <span class="account-kind-note">{{ meta.note }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="deleteAccountModal" tabindex="-1" aria-labelledby="deleteAccountTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" id="deleteAccountForm" action="">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteAccountTitle">Удалить продукт?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-1">Продукт будет удалён из списка. Операции по счёту не изменятся.</p>
+          <p class="fw-semibold mb-0" id="deleteAccountName"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-trash"></i> Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

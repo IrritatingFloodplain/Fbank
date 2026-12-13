@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_errors with context %}
+{% block title %}Тексты · Админка{% endblock %}
+
+{% macro text_block(field, help='') %}
+<div class="col-12 col-md-6">
+  {{ field.label(class_='form-label') }}
+  {{ field(class_='form-control is-invalid' if field.errors else 'form-control', maxlength=field.render_kw.maxlength if field.render_kw and field.render_kw.maxlength else 160) }}
+  {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+  {{ field_errors(field) }}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div class="page-title">
+    <a class="back-btn" href="{{ url_for('admin.index') }}" aria-label="Назад в админку" title="Назад"><i class="bi bi-arrow-left"></i></a>
+    <div>
+      <h1 class="h3 mb-1">Тексты экранов входа</h1>
+      <p class="text-muted mb-0">Лозунги и заголовки, которые видят гости до регистрации</p>
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-soft" href="{{ url_for('auth.login') }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Открыть вход</a>
+  </div>
+</div>
+
+{% include "admin/_tabs.html" %}
+
+<div class="card shadow-soft">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+
+      <h2 class="h6 mb-3">Экран входа</h2>
+      <div class="row g-3 mb-4">
+        {{ text_block(form.login_title, 'Крупный заголовок на тёмной панели.') }}
+        {{ text_block(form.login_accent, 'Слово из заголовка, которое подчёркивается. Должно входить в заголовок.') }}
+      </div>
+
+      <h2 class="h6 mb-3">Экран регистрации</h2>
+      <div class="row g-3 mb-4">
+        {{ text_block(form.register_title, 'Крупный заголовок на тёмной панели.') }}
+        {{ text_block(form.register_accent, 'Слово из заголовка, которое подчёркивается.') }}
+      </div>
+
+      <h2 class="h6 mb-3">Пункты под заголовком</h2>
+      <div class="row g-3">
+        {{ text_block(form.point_1, 'Пустое поле — пункт не показывается.') }}
+        {{ text_block(form.point_2) }}
+        {{ text_block(form.point_3) }}
+      </div>
+
+      <div class="form-actions">
+        <a class="btn btn-ghost" href="{{ url_for('admin.index') }}">Отмена</a>
+        <div class="form-actions-main">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Сохранить тексты</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
